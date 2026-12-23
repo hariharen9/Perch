@@ -1,0 +1,1519 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/house_store.dart';
+import '../models/house.dart';
+import '../theme/perch_theme.dart';
+import '../theme/status_style.dart';
+import '../utils/formatters.dart';
+import '../utils/house_actions.dart';
+import '../utils/links.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/house_photo.dart';
+import '../widgets/perch_snack_bar.dart';
+import '../widgets/status_pill.dart';
+import '../widgets/status_tracker.dart';
+import 'house_form_screen.dart';
+import 'photo_viewer_screen.dart';
+
+class HouseDetailScreen extends StatefulWidget {
+  const HouseDetailScreen({super.key, required this.houseId});
+
+  final String houseId;
+
+  @override
+  State<HouseDetailScreen> createState() => _HouseDetailScreenState();
+}
+
+class _HouseDetailScreenState extends State<HouseDetailScreen> {
+  static const double _expandedHeight = 356;
+  static const double _toolbarHeight = 64;
+
+  final ScrollController _scrollController = ScrollController();
+
+  bool _isCollapsed = false;
+  bool _statusBusy = false;
+  bool _editing = false;
+  int _photoIndex = 0;
+  int _galleryEpoch = 0;
+  double _collapseAt = _expandedHeight - _toolbarHeight - 40;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final collapsed = _scrollController.offset > _collapseAt;
+    if (collapsed != _isCollapsed && mounted) {
+      setState(() => _isCollapsed = collapsed);
+    }
+  }
+
+  Future<void> _changeStatus(House house, HouseStatus status) async {
+    if (_statusBusy || house.status == status) return;
+    HapticFeedback.selectionClick();
+    setState(() => _statusBusy = true);
+    final store = HouseStoreScope.read(context);
+    try {
+      await store.updateStatus(house.id, status);
+      if (!mounted) return;
+      showPerchSnackBar(
+        context,
+        status == HouseStatus.passed
+            ? 'Marked as passed. Tap any stage to reopen.'
+            : 'Moved to ${status.label}.',
+        icon: status.icon,
+        iconColor: const Color(0xFF9CD3B7),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showPerchSnackBar(
+        context,
+        'Couldn\'t update the status. Please try again.',
+        icon: Icons.error_outline_rounded,
+        iconColor: const Color(0xFFF3B18E),
+      );
+    } finally {
+      if (mounted) setState(() => _statusBusy = false);
+    }
+  }
+
+  Future<void> _pickStatusFromSheet(House house) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<HouseStatus>(
+      context: context,
+      isScrollControlled: true,
+      barrierColor: const Color(0x80101814),
+      builder: (_) => _StatusSheet(selected: house.status),
+    );
+    if (picked != null && mounted) {
+      final latest = HouseStoreScope.read(context).houseById(house.id) ?? house;
+      await _changeStatus(latest, picked);
+    }
+  }
+
+  Future<void> _editHouse(House house) async {
+    if (_editing) return;
+    _editing = true;
+    FocusScope.of(context).unfocus();
+    final result = await Navigator.of(context).push<HouseFormResult>(
+      MaterialPageRoute<HouseFormResult>(
+        builder: (_) => HouseFormScreen(house: house),
+      ),
+    );
+    _editing = false;
+    if (!mounted || result == null) return;
+    setState(() {
+      _galleryEpoch++;
+      _photoIndex = 0;
+    });
+    showPerchSnackBar(
+      context,
+      'Changes saved.',
+      icon: Icons.check_circle_outline_rounded,
+      iconColor: const Color(0xFF9CD3B7),
+    );
+  }
+
+  Future<void> _deleteHouse(House house) async {
+    final confirmed = await confirmDeleteHouse(context, house);
+    if (!confirmed || !mounted) return;
+    final store = HouseStoreScope.read(context);
+    try {
+      await store.deleteHouse(house.id);
+      if (!mounted) return;
+      // Hand the title back so the list can name the home in its confirmation.
+      Navigator.of(context).pop(house.displayTitle);
+    } catch (_) {
+      if (!mounted) return;
+      showPerchSnackBar(
+        context,
+        'Couldn\'t delete this home. Please try again.',
+        icon: Icons.error_outline_rounded,
+        iconColor: const Color(0xFFF3B18E),
+      );
+    }
+  }
+
+  void _openPhotoViewer(House house, int index) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => PhotoViewerScreen(
+          photos: List<String>.of(house.photos),
+          initialIndex: index,
+        ),
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (_, animation, _, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = HouseStoreScope.of(context);
+    final house = store.houseById(widget.houseId);
+    if (house == null) {
+      return const Scaffold(
+        backgroundColor: PerchColors.cream,
+        body: SizedBox.expand(),
+      );
+    }
+
+    final topInset = MediaQuery.paddingOf(context).top;
+    _collapseAt = _expandedHeight - _toolbarHeight - topInset - 10;
+
+    final photoCount = house.photos.length;
+    final photoIndex = photoCount == 0
+        ? 0
+        : _photoIndex.clamp(0, photoCount - 1);
+    final mapsUrl = resolveMapsUrl(house.mapsUrl, house.address);
+    final listingUrl = house.listingUrl.trim();
+    final hasQuickLinks = mapsUrl.isNotEmpty || listingUrl.isNotEmpty;
+
+    final lightStatusDarkNav = SystemUiOverlayStyle.light.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: PerchColors.cream,
+      systemNavigationBarDividerColor: PerchColors.cream,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: lightStatusDarkNav,
+      child: Scaffold(
+        backgroundColor: PerchColors.cream,
+        body: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              stretch: true,
+              expandedHeight: _expandedHeight,
+              toolbarHeight: _toolbarHeight,
+              backgroundColor: PerchColors.pine,
+              surfaceTintColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              leadingWidth: 64,
+              leading: Center(
+                child: _OverlayButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: 'Back',
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+              automaticallyImplyLeading: false,
+              title: AnimatedOpacity(
+                opacity: _isCollapsed ? 1 : 0,
+                duration: const Duration(milliseconds: 170),
+                curve: Curves.easeOut,
+                child: Text(
+                  house.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                    color: Color(0xFFFFFCF6),
+                    shadows: <Shadow>[
+                      Shadow(
+                        color: Color(0x66000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                _OverlayButton(
+                  key: const ValueKey<String>('detail_edit'),
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit home',
+                  onTap: () => _editHouse(house),
+                ),
+                const SizedBox(width: 8),
+                _OverlayButton(
+                  key: const ValueKey<String>('detail_delete'),
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Delete home',
+                  onTap: () => _deleteHouse(house),
+                ),
+                const SizedBox(width: 16),
+              ],
+              flexibleSpace: FlexibleSpaceBar(
+                collapseMode: CollapseMode.parallax,
+                stretchModes: const <StretchMode>[StretchMode.zoomBackground],
+                background: _Gallery(
+                  house: house,
+                  photoIndex: photoIndex,
+                  epoch: _galleryEpoch,
+                  onPageChanged: (index) {
+                    if (index != _photoIndex && mounted) {
+                      setState(() => _photoIndex = index);
+                    }
+                  },
+                  onOpenPhoto: (index) => _openPhotoViewer(house, index),
+                ),
+              ),
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(24),
+                child: SizedBox(
+                  height: 24,
+                  width: double.infinity,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: PerchColors.cream,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Container(
+                color: PerchColors.cream,
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                      Row(
+                        children: [
+                          StatusPill(status: house.status, showIcon: true),
+                          const Spacer(),
+                          Text(
+                            'Updated ${relativeDay(house.updatedAt)}',
+                            style: const TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              height: 1.2,
+                              color: PerchColors.faint,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 15),
+                      if (house.price != null) ...[
+                        Text(
+                          formatPrice(house.price, house.currency),
+                          style: const TextStyle(
+                            fontFamily: 'Fraunces',
+                            fontSize: 33,
+                            fontWeight: FontWeight.w700,
+                            height: 1.05,
+                            letterSpacing: -0.6,
+                            color: PerchColors.pine,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                      ],
+                      Text(
+                        house.displayTitle,
+                        style: TextStyle(
+                          fontFamily: 'Fraunces',
+                          fontSize: house.price != null ? 29 : 32,
+                          fontWeight: FontWeight.w600,
+                          height: 1.08,
+                          letterSpacing: -0.6,
+                          color: PerchColors.ink,
+                        ),
+                      ),
+                      if (house.address.trim().isNotEmpty) ...[
+                        const SizedBox(height: 9),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.location_on_outlined,
+                                size: 17,
+                                color: PerchColors.faint,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: Text(
+                                  house.address.trim(),
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.45,
+                                    color: PerchColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _SmallIconButton(
+                              icon: Icons.copy_rounded,
+                              tooltip: 'Copy address',
+                              onTap: () => HouseActions.copyAddress(
+                                context,
+                                house.address,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      if (hasQuickLinks) ...[
+                        Row(
+                          children: [
+                            if (mapsUrl.isNotEmpty)
+                              Expanded(
+                                child: _ActionButton(
+                                  icon: Icons.map_outlined,
+                                  label: 'Open in Maps',
+                                  primary: true,
+                                  onTap: () =>
+                                      HouseActions.openMaps(context, house),
+                                ),
+                              ),
+                            if (mapsUrl.isNotEmpty && listingUrl.isNotEmpty)
+                              const SizedBox(width: 10),
+                            if (listingUrl.isNotEmpty)
+                              Expanded(
+                                child: _ActionButton(
+                                  icon: Icons.open_in_new_rounded,
+                                  label: 'View listing',
+                                  primary: false,
+                                  onTap: () =>
+                                      HouseActions.openListing(context, house),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      _ProgressCard(
+                        house: house,
+                        enabled: !_statusBusy,
+                        onChangeStatus: (status) =>
+                            _changeStatus(house, status),
+                        onOpenStatusSheet: () => _pickStatusFromSheet(house),
+                      ),
+                      if (house.hasSpecs) ...[
+                        const SizedBox(height: 14),
+                        _SpecsCard(house: house),
+                      ],
+                      if (house.hasContact) ...[
+                        const SizedBox(height: 24),
+                        const _SectionTitle('Your contact'),
+                        const SizedBox(height: 10),
+                        _ContactCard(house: house),
+                      ],
+                      if (house.notes.trim().isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        const _SectionTitle('Your notes'),
+                        const SizedBox(height: 10),
+                        _NotesCard(notes: house.notes.trim()),
+                      ],
+                      const SizedBox(height: 24),
+                    _MetaFooter(house: house),
+                    const SizedBox(height: 26),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Gallery & overlaid controls
+// -----------------------------------------------------------------------------
+
+class _Gallery extends StatelessWidget {
+  const _Gallery({
+    required this.house,
+    required this.photoIndex,
+    required this.epoch,
+    required this.onPageChanged,
+    required this.onOpenPhoto,
+  });
+
+  final House house;
+  final int photoIndex;
+  final int epoch;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<int> onOpenPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = house.photos;
+    final seed = house.id.hashCode ^ house.displayTitle.hashCode;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    Widget body;
+    if (photos.isEmpty) {
+      body = HousePlaceholder(seed: seed, dark: true, showLabel: true);
+    } else {
+      body = PageView.builder(
+        key: ValueKey<String>('gallery-$epoch-${photos.join('|').hashCode}'),
+        itemCount: photos.length,
+        onPageChanged: onPageChanged,
+        itemBuilder: (context, index) {
+          final photo = HousePhoto(
+            path: photos[index],
+            cacheWidth: (MediaQuery.sizeOf(context).width * dpr)
+                .clamp(600, 1800)
+                .round(),
+            placeholderSeed: seed,
+            darkPlaceholder: true,
+            semanticLabel:
+                'Photo ${index + 1} of ${photos.length} of ${house.displayTitle}',
+          );
+          final tappable = GestureDetector(
+            onTap: () => onOpenPhoto(index),
+            child: photo,
+          );
+          final shouldWrapHero = index == 0 && photoIndex == 0;
+          if (shouldWrapHero) {
+            return Hero(tag: 'house-photo-${house.id}', child: tappable);
+          }
+          return tappable;
+        },
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        body,
+        // Top scrim keeps the toolbar and collapsed title legible on any photo.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: const Alignment(0, 0.48),
+                colors: <Color>[
+                  Colors.black.withValues(alpha: 0.52),
+                  Colors.black.withValues(alpha: 0.20),
+                  Colors.transparent,
+                ],
+                stops: const <double>[0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+        ),
+        // Bottom scrim supports the dots and blends into the content sheet.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: const Alignment(0, 0.68),
+                colors: <Color>[
+                  Colors.black.withValues(alpha: 0.42),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (photos.length > 1) ...[
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 42,
+            child: IgnorePointer(
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x59101814),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < photos.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                          width: i == photoIndex ? 17 : 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: i == photoIndex
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 43,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0x66101814),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  '${photoIndex + 1} / ${photos.length}',
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OverlayButton extends StatelessWidget {
+  const _OverlayButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: const Color(0x59101814),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, size: 21, color: const Color(0xFFFFFCF6)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SmallIconButton extends StatelessWidget {
+  const _SmallIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: PerchColors.creamDeep,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 16, color: PerchColors.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Detail cards
+// -----------------------------------------------------------------------------
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({
+    required this.house,
+    required this.enabled,
+    required this.onChangeStatus,
+    required this.onOpenStatusSheet,
+  });
+
+  final House house;
+  final bool enabled;
+  final ValueChanged<HouseStatus> onChangeStatus;
+  final VoidCallback onOpenStatusSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(
+        color: PerchColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PerchColors.line),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0A14261E),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Your progress',
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                  letterSpacing: 0.05,
+                  color: PerchColors.ink,
+                ),
+              ),
+              const Spacer(),
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(100),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey<String>('open_status_sheet'),
+                  onTap: onOpenStatusSheet,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Change',
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                            color: PerchColors.pine,
+                          ),
+                        ),
+                        SizedBox(width: 1),
+                        Icon(
+                          Icons.expand_more_rounded,
+                          size: 17,
+                          color: PerchColors.pine,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          StatusTracker(
+            status: house.status,
+            enabled: enabled,
+            onChanged: onChangeStatus,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.primary,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool primary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: primary ? PerchColors.pine : PerchColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: primary
+            ? BorderSide.none
+            : const BorderSide(color: PerchColors.lineStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: primary
+            ? Colors.white.withValues(alpha: 0.10)
+            : PerchColors.pine.withValues(alpha: 0.08),
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 19,
+                  color: primary ? const Color(0xFFFFFBF4) : PerchColors.pine,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: primary
+                          ? const Color(0xFFFFFBF4)
+                          : PerchColors.pine,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpecsCard extends StatelessWidget {
+  const _SpecsCard({required this.house});
+
+  final House house;
+
+  @override
+  Widget build(BuildContext context) {
+    final cells = <Widget>[
+      if (house.beds != null)
+        _SpecCell(
+          icon: Icons.king_bed_outlined,
+          value: formatSpecNumber(house.beds!),
+          label: house.beds == 1 ? 'Bed' : 'Beds',
+        ),
+      if (house.baths != null)
+        _SpecCell(
+          icon: Icons.bathtub_outlined,
+          value: formatSpecNumber(house.baths!),
+          label: house.baths == 1 ? 'Bath' : 'Baths',
+        ),
+      if (house.areaSqft != null)
+        _SpecCell(
+          icon: Icons.square_foot_rounded,
+          value: groupDigits(house.areaSqft.toString()),
+          label: 'Sq ft',
+        ),
+    ];
+    if (cells.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      decoration: BoxDecoration(
+        color: PerchColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PerchColors.line),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 34, color: PerchColors.line),
+            Expanded(child: cells[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SpecCell extends StatelessWidget {
+  const _SpecCell({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: const BoxDecoration(
+            color: PerchColors.cream,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: PerchColors.pine),
+        ),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Fraunces',
+                  fontSize: 19,
+                  fontWeight: FontWeight.w600,
+                  height: 1.05,
+                  letterSpacing: -0.2,
+                  color: PerchColors.ink,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: PerchColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontFamily: 'Fraunces',
+        fontSize: 21,
+        fontWeight: FontWeight.w600,
+        height: 1.12,
+        letterSpacing: -0.3,
+        color: PerchColors.ink,
+      ),
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.house});
+
+  final House house;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = house.contactName.trim();
+    final role = house.contactRole.trim();
+    final phone = house.contactPhone.trim();
+    final email = house.contactEmail.trim();
+    final canCall = hasEnoughPhoneDigits(phone);
+    final canEmail = isValidEmail(email);
+    final initials = initialsFor(name);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PerchColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PerchColors.line),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0A14261E),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: PerchColors.pineSoft,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: initials.isNotEmpty
+                    ? Text(
+                        initials,
+                        style: const TextStyle(
+                          fontFamily: 'Fraunces',
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                          color: PerchColors.pine,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.person_outline_rounded,
+                        size: 23,
+                        color: PerchColors.pine,
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isNotEmpty ? name : 'Your contact',
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        color: PerchColors.ink,
+                      ),
+                    ),
+                    if (role.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        role,
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                          color: PerchColors.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (phone.isNotEmpty || email.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            if (phone.isNotEmpty)
+              _ContactInfoRow(icon: Icons.phone_outlined, text: phone),
+            if (phone.isNotEmpty && email.isNotEmpty) const SizedBox(height: 8),
+            if (email.isNotEmpty)
+              _ContactInfoRow(icon: Icons.mail_outline_rounded, text: email),
+          ],
+          if (canCall || canEmail) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (canCall)
+                  Expanded(
+                    child: _ContactAction(
+                      icon: Icons.phone_outlined,
+                      label: 'Call',
+                      primary: true,
+                      onTap: () => HouseActions.call(context, house),
+                    ),
+                  ),
+                if (canCall && canEmail) const SizedBox(width: 10),
+                if (canEmail)
+                  Expanded(
+                    child: _ContactAction(
+                      icon: Icons.mail_outline_rounded,
+                      label: 'Email',
+                      primary: !canCall,
+                      onTap: () => HouseActions.email(context, house),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactInfoRow extends StatelessWidget {
+  const _ContactInfoRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 16, color: PerchColors.faint),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: PerchColors.ink,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContactAction extends StatelessWidget {
+  const _ContactAction({
+    required this.icon,
+    required this.label,
+    required this.primary,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool primary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: primary ? PerchColors.pineSoft : PerchColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: primary ? PerchColors.pineSoft : PerchColors.lineStrong,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 46,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: PerchColors.pine),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: PerchColors.pine,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NotesCard extends StatelessWidget {
+  const _NotesCard({required this.notes});
+
+  final String notes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: PerchColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PerchColors.line),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 16,
+            bottom: 16,
+            child: Container(
+              width: 3,
+              decoration: BoxDecoration(
+                color: PerchColors.terracotta.withValues(alpha: 0.72),
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 16, 16, 16),
+            child: Text(
+              notes,
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 14.5,
+                fontWeight: FontWeight.w500,
+                height: 1.58,
+                color: PerchColors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetaFooter extends StatelessWidget {
+  const _MetaFooter({required this.house});
+
+  final House house;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: PerchColors.faint,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                'Added ${formatDate(house.createdAt)} · Updated ${relativeDay(house.updatedAt)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: PerchColors.faint,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 13,
+              color: PerchColors.faint,
+            ),
+            SizedBox(width: 4),
+            Text(
+              'Kept privately on this device',
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                height: 1.3,
+                color: PerchColors.faint,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Status bottom sheet
+// -----------------------------------------------------------------------------
+
+class _StatusSheet extends StatelessWidget {
+  const _StatusSheet({required this.selected});
+
+  final HouseStatus selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: PerchColors.cream,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: PerchColors.lineStrong,
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Where do things stand?',
+                            style: TextStyle(
+                              fontFamily: 'Fraunces',
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                              letterSpacing: -0.4,
+                              color: PerchColors.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          tooltip: 'Close',
+                          icon: const Icon(Icons.close_rounded, size: 22),
+                          style: IconButton.styleFrom(
+                            backgroundColor: PerchColors.creamDeep,
+                            fixedSize: const Size(38, 38),
+                            minimumSize: const Size(38, 38),
+                            maximumSize: const Size(38, 38),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Move this home along as you learn more. You can always change it back.',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        height: 1.45,
+                        color: PerchColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Column(
+                    children: [
+                      for (final status in HouseStatus.values)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _StatusSheetOption(
+                            key: ValueKey<String>(
+                              'status_option_${status.name}',
+                            ),
+                            status: status,
+                            selected: status == selected,
+                            onTap: () {
+                              if (status == selected) {
+                                Navigator.of(context).pop();
+                              } else {
+                                HapticFeedback.selectionClick();
+                                Navigator.of(context).pop(status);
+                              }
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusSheetOption extends StatelessWidget {
+  const _StatusSheetOption({
+    super.key,
+    required this.status,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final HouseStatus status;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? status.softColor : PerchColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: selected
+              ? status.color.withValues(alpha: 0.4)
+              : PerchColors.line,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: selected ? status.color : status.softColor,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  status.icon,
+                  size: 19,
+                  color: selected ? Colors.white : status.color,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      status.label,
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: PerchColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      status.blurb,
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 1.3,
+                        color: PerchColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: status.color,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

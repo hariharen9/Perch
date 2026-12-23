@@ -1,0 +1,729 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:perch/data/house_repository.dart';
+import 'package:perch/data/house_store.dart';
+import 'package:perch/domain/house_query.dart';
+import 'package:perch/models/house.dart';
+import 'package:perch/utils/formatters.dart';
+import 'package:perch/utils/input_formatters.dart';
+import 'package:perch/utils/links.dart';
+
+import 'support/fakes.dart';
+
+void main() {
+  group('House model', () {
+    final created = DateTime(2026, 12, 1, 9, 30);
+    final updated = DateTime(2026, 12, 3, 18, 0);
+    final full = House(
+      id: 'h1',
+      title: 'Cedar Lane Retreat',
+      address: '1428 Cedar Lane, Willow Glen',
+      price: 12500000,
+      currency: '₹',
+      beds: 3,
+      baths: 2.5,
+      areaSqft: 1720,
+      listingUrl: 'https://example.com/listing/1',
+      mapsUrl: 'https://maps.app.goo.gl/abc',
+      contactName: 'Maya Bennett',
+      contactRole: 'Listing agent · Summit & Co.',
+      contactPhone: '+1 555 014 2298',
+      contactEmail: 'maya@example.com',
+      notes: 'Sunny kitchen — ask about the roof.\nQuiet street.',
+      status: HouseStatus.tourBooked,
+      photos: const <String>['/storage/a.jpg', 'asset:assets/sample-front.jpg'],
+      createdAt: created,
+      updatedAt: updated,
+    );
+
+    test('round-trips through JSON without losing anything', () {
+      final encoded = jsonEncode(full.toJson());
+      final restored = House.fromJson(
+        jsonDecode(encoded) as Map<String, dynamic>,
+      );
+      expect(restored.toJson(), full.toJson());
+      expect(restored.currency, '₹');
+      expect(restored.status, HouseStatus.tourBooked);
+      expect(restored.baths, 2.5);
+      expect(restored.notes, contains('roof'));
+    });
+
+    test('copyWith can explicitly clear nullable fields', () {
+      final cleared = full.copyWith(
+        price: null,
+        beds: null,
+        baths: null,
+        areaSqft: null,
+      );
+      expect(cleared.price, isNull);
+      expect(cleared.beds, isNull);
+      expect(cleared.baths, isNull);
+      expect(cleared.areaSqft, isNull);
+      expect(cleared.title, full.title);
+      expect(cleared.photos, full.photos);
+
+      final kept = full.copyWith(title: 'Renamed');
+      expect(kept.price, 12500000);
+      expect(kept.beds, 3);
+      expect(kept.title, 'Renamed');
+    });
+
+    test('fromJson tolerates wrong types and unknown values', () {
+      final restored = House.fromJson(<String, dynamic>{
+        'id': 42,
+        'title': null,
+        'price': '510000',
+        'beds': '2.5',
+        'baths': true,
+        'areaSqft': 1300.0,
+        'status': 'nonsense',
+        'photos': <dynamic>['a.jpg', 7, '  ', 'b.jpg'],
+        'createdAt': 'not-a-date',
+      });
+      expect(restored.id, '');
+      expect(restored.title, '');
+      expect(restored.price, 510000);
+      expect(restored.beds, 2.5);
+      expect(restored.baths, isNull);
+      expect(restored.areaSqft, 1300);
+      expect(restored.status, HouseStatus.saved);
+      expect(restored.photos, <String>['a.jpg', 'b.jpg']);
+      expect(restored.currency, r'$');
+      expect(restored.createdAt, isA<DateTime>());
+      expect(restored.updatedAt, restored.createdAt);
+    });
+
+    test('displayTitle falls back from name to address to a placeholder', () {
+      expect(
+        makeHouse(title: '  Maple House ', address: '1 Oak St').displayTitle,
+        'Maple House',
+      );
+      expect(
+        makeHouse(title: '   ', address: ' 1 Oak St ').displayTitle,
+        '1 Oak St',
+      );
+      expect(
+        makeHouse(title: '', address: '   ').displayTitle,
+        'Untitled home',
+      );
+    });
+
+    test('hasContact, hasSpecs and coverPhoto reflect content', () {
+      expect(
+        makeHouse(
+          contactName: '',
+          contactRole: '',
+          contactPhone: '',
+          contactEmail: '',
+        ).hasContact,
+        isFalse,
+      );
+      expect(makeHouse(contactEmail: 'a@b.co').hasContact, isTrue);
+      expect(
+        makeHouse(beds: null, baths: null, areaSqft: null).hasSpecs,
+        isFalse,
+      );
+      expect(
+        makeHouse(beds: null, baths: null, areaSqft: 900).hasSpecs,
+        isTrue,
+      );
+      expect(makeHouse(photos: const <String>[]).coverPhoto, '');
+      expect(
+        makeHouse(photos: const <String>['a.jpg', 'b.jpg']).coverPhoto,
+        'a.jpg',
+      );
+    });
+
+    test('newId is unique enough for a local collection', () {
+      final ids = List<String>.generate(200, (_) => House.newId()).toSet();
+      expect(ids.length, 200);
+    });
+  });
+
+  group('Formatters', () {
+    test('currency defaults follow the device region', () {
+      expect(defaultCurrencyForLocale('IN'), '₹');
+      expect(defaultCurrencyForLocale('gb'), '£');
+      expect(defaultCurrencyForLocale('DE'), '€');
+      expect(defaultCurrencyForLocale('US'), r'$');
+      expect(defaultCurrencyForLocale(null), r'$');
+      expect(kSupportedCurrencies, <String>[r'$', '₹', '€', '£']);
+    });
+
+    test('digit grouping handles western and Indian styles', () {
+      expect(groupDigits(''), '');
+      expect(groupDigits('999'), '999');
+      expect(groupDigits('1720'), '1,720');
+      expect(groupDigits('1234567'), '1,234,567');
+      expect(groupDigits('001234'), '1,234');
+      expect(groupDigits('12500000', indian: true), '1,25,00,000');
+      expect(groupDigits('125000', indian: true), '1,25,000');
+      expect(groupDigits('9999', indian: true), '9,999');
+    });
+
+    test('prices format with the right currency and grouping', () {
+      expect(formatPrice(685000, r'$'), r'$685,000');
+      expect(formatPrice(12500000, '₹'), '₹1,25,00,000');
+      expect(formatPrice(625000, '€'), '€625,000');
+      expect(formatPrice(565000, '£'), '£565,000');
+      expect(formatPrice(null, r'$'), '');
+    });
+
+    test('specs, area, labels and dates read naturally', () {
+      expect(formatSpecNumber(2), '2');
+      expect(formatSpecNumber(2.0), '2');
+      expect(formatSpecNumber(1.5), '1.5');
+      expect(formatSpecNumber(1.50), '1.5');
+      expect(formatSpecNumber(2.25), '2.25');
+      expect(formatArea(1720), '1,720 sq ft');
+      expect(formatArea(null), '');
+      expect(bedsLabel(1), '1 bed');
+      expect(bedsLabel(3), '3 beds');
+      expect(bathsLabel(2.5), '2.5 baths');
+      expect(bathsLabel(null), '');
+
+      final now = DateTime(2026, 12, 23);
+      expect(formatDate(DateTime(2026, 3, 8), now: now), '8 Mar');
+      expect(formatDate(DateTime(2025, 3, 8), now: now), '8 Mar 2025');
+      expect(relativeDay(DateTime(2026, 12, 23, 23), now: now), 'today');
+      expect(relativeDay(DateTime(2026, 12, 22, 1), now: now), 'yesterday');
+      expect(relativeDay(DateTime(2026, 12, 20), now: now), '3 days ago');
+      expect(relativeDay(DateTime(2026, 12, 15), now: now), 'last week');
+      expect(relativeDay(DateTime(2026, 12, 3), now: now), '2 weeks ago');
+      expect(relativeDay(DateTime(2026, 11, 8), now: now), 'last month');
+      expect(relativeDay(DateTime(2026, 9, 14), now: now), '3 months ago');
+      final lastYear = DateTime(2025, 12, 23);
+      expect(relativeDay(lastYear, now: now), formatDate(lastYear, now: now));
+    });
+
+    test('initials and pluralization', () {
+      expect(initialsFor('Maya Bennett'), 'MB');
+      expect(initialsFor('maya'), 'MA');
+      expect(initialsFor('A'), 'A');
+      expect(initialsFor('  mary   jane watson '), 'MW');
+      expect(initialsFor('   '), '');
+      expect(pluralize(1, 'home'), 'home');
+      expect(pluralize(2, 'home'), 'homes');
+      expect(pluralize(2, 'city', plural: 'cities'), 'cities');
+    });
+
+    test('input formatters group digits and limit small decimals', () {
+      const price = GroupedNumberInputFormatter(maxDigits: 7);
+      TextEditingValue apply(
+        TextInputFormatter formatter,
+        String oldText,
+        String newText,
+      ) {
+        return formatter.formatEditUpdate(
+          TextEditingValue(
+            text: oldText,
+            selection: TextSelection.collapsed(offset: oldText.length),
+          ),
+          TextEditingValue(
+            text: newText,
+            selection: TextSelection.collapsed(offset: newText.length),
+          ),
+        );
+      }
+
+      expect(apply(price, '', '685000').text, '685,000');
+      expect(apply(price, '', '1234567').text, '1,234,567');
+      // Over the digit limit, the previous value is kept.
+      expect(apply(price, '1,234,567', '12,345,678').text, '1,234,567');
+
+      const small = SmallDecimalInputFormatter();
+      expect(apply(small, '', '2').text, '2');
+      expect(apply(small, '2', '2.5').text, '2.5');
+      expect(apply(small, '2.5', '2.55').text, '2.5');
+      expect(apply(small, '2', '2.').text, '2.');
+      expect(apply(small, '2', 'abc').text, '2');
+      expect(apply(small, '', '').text, '');
+    });
+  });
+
+  group('Links, phone and email', () {
+    test('extracts the first URL from shared text', () {
+      expect(
+        extractFirstUrl(
+          'Look at this: https://www.zillow.com/homedetails/123.',
+        ),
+        'https://www.zillow.com/homedetails/123',
+      );
+      expect(
+        extractFirstUrl('first https://a.co/x then https://b.co/y'),
+        'https://a.co/x',
+      );
+      expect(extractFirstUrl('no links here'), isNull);
+    });
+
+    test('validates and normalizes web links', () {
+      expect(looksLikeWebLinkInput('zillow.com/123'), isTrue);
+      expect(looksLikeWebLinkInput('https://maps.app.goo.gl/abc'), isTrue);
+      expect(looksLikeWebLinkInput('http://localhost:8080/listing'), isTrue);
+      expect(looksLikeWebLinkInput('not a link'), isFalse);
+      expect(looksLikeWebLinkInput('ftp://example.com'), isFalse);
+      expect(looksLikeWebLinkInput(''), isFalse);
+
+      expect(normalizeWebUrl('zillow.com/123'), 'https://zillow.com/123');
+      expect(
+        normalizeWebUrl('  HTTPS://Example.com/A  '),
+        'https://example.com/A',
+      );
+      expect(normalizeWebUrl(''), '');
+      expect(
+        normalizeListingUrl('See https://www.redfin.com/x.'),
+        'https://www.redfin.com/x',
+      );
+      expect(normalizeListingUrl(''), '');
+    });
+
+    test('maps inputs are forgiving', () {
+      expect(
+        mapsSearchUrl('1428 Cedar Lane'),
+        'https://www.google.com/maps/search/?api=1&query=1428+Cedar+Lane',
+      );
+      expect(
+        normalizeMapsInput('https://maps.app.goo.gl/abc'),
+        'https://maps.app.goo.gl/abc',
+      );
+      expect(
+        normalizeMapsInput('1428 Cedar Lane'),
+        mapsSearchUrl('1428 Cedar Lane'),
+      );
+      expect(normalizeMapsInput('   '), '');
+
+      expect(resolveMapsUrl('', '12 Oak St'), mapsSearchUrl('12 Oak St'));
+      expect(
+        resolveMapsUrl('https://maps.app.goo.gl/abc', '12 Oak St'),
+        'https://maps.app.goo.gl/abc',
+      );
+      expect(resolveMapsUrl(' 12 Oak St ', ''), mapsSearchUrl('12 Oak St'));
+      expect(resolveMapsUrl('', '  '), '');
+    });
+
+    test('phone and email helpers', () {
+      expect(hasEnoughPhoneDigits('+1 (555) 014-2298'), isTrue);
+      expect(hasEnoughPhoneDigits('12-34'), isFalse);
+      expect(isValidEmail('maya@example.com'), isTrue);
+      expect(isValidEmail('  maya@example.com '), isTrue);
+      expect(isValidEmail('maya@example'), isFalse);
+      expect(isValidEmail('maya bennett@example.com'), isFalse);
+      expect(
+        phoneUri('+1 (555) 014-2298'),
+        Uri(scheme: 'tel', path: '+15550142298'),
+      );
+      expect(
+        emailUri(' maya@example.com '),
+        Uri(scheme: 'mailto', path: 'maya@example.com'),
+      );
+    });
+  });
+
+  group('queryHouses', () {
+    final maple = makeHouse(
+      id: 'a',
+      title: 'Maple House',
+      address: '12 Oak Street',
+      price: 500000,
+      notes: 'quiet street',
+      contactName: 'Alice',
+      createdAt: DateTime(2026, 12, 1),
+      updatedAt: DateTime(2026, 12, 5),
+    );
+    final cedar = makeHouse(
+      id: 'b',
+      title: 'Cedar Lane Retreat',
+      address: '1428 Cedar Lane',
+      price: 685000,
+      notes: 'sunny kitchen',
+      status: HouseStatus.tourBooked,
+      createdAt: DateTime(2026, 12, 3),
+      updatedAt: DateTime(2026, 12, 4),
+    );
+    final oak = makeHouse(
+      id: 'c',
+      title: 'Oak Cottage',
+      address: '9 Elm Road',
+      price: null,
+      contactName: 'Maya Bennett',
+      status: HouseStatus.visited,
+      createdAt: DateTime(2026, 12, 2),
+      updatedAt: DateTime(2026, 12, 10),
+    );
+    final pine = makeHouse(
+      id: 'd',
+      title: 'Pine Bungalow',
+      address: '4 Pine Court',
+      price: 420000,
+      status: HouseStatus.passed,
+      createdAt: DateTime(2026, 12, 4),
+      updatedAt: DateTime(2026, 12, 5),
+    );
+    final all = <House>[maple, cedar, oak, pine];
+
+    List<String> ids(List<House> houses) => houses.map((h) => h.id).toList();
+
+    test('sorts by newest, recently updated and price with nulls last', () {
+      expect(ids(queryHouses(all)), <String>['d', 'b', 'c', 'a']);
+      expect(ids(queryHouses(all, sort: HouseSort.recentlyUpdated)), <String>[
+        'c',
+        'd',
+        'a',
+        'b',
+      ]);
+      expect(ids(queryHouses(all, sort: HouseSort.priceLowHigh)), <String>[
+        'd',
+        'a',
+        'b',
+        'c',
+      ]);
+      expect(ids(queryHouses(all, sort: HouseSort.priceHighLow)), <String>[
+        'b',
+        'a',
+        'd',
+        'c',
+      ]);
+      expect(HouseSort.priceLowHigh.label, 'Price: low to high');
+    });
+
+    test('searches every word across title, address, notes and contact', () {
+      expect(ids(queryHouses(all, query: 'oak')), <String>['c', 'a']);
+      expect(ids(queryHouses(all, query: 'OAK street')), <String>['a']);
+      expect(ids(queryHouses(all, query: 'sunny kitchen')), <String>['b']);
+      expect(ids(queryHouses(all, query: 'maya')), <String>['c']);
+      expect(ids(queryHouses(all, query: '685000')), <String>['b']);
+      expect(ids(queryHouses(all, query: '  ')), <String>['d', 'b', 'c', 'a']);
+      expect(queryHouses(all, query: 'castle'), isEmpty);
+    });
+
+    test('filters by status and combines with search', () {
+      expect(ids(queryHouses(all, status: HouseStatus.visited)), <String>['c']);
+      expect(
+        queryHouses(all, status: HouseStatus.saved, query: 'cedar'),
+        isEmpty,
+      );
+      expect(
+        ids(
+          queryHouses(
+            all,
+            status: HouseStatus.tourBooked,
+            sort: HouseSort.priceLowHigh,
+          ),
+        ),
+        <String>['b'],
+      );
+    });
+
+    test('statusCounts includes zeroes for every stage', () {
+      final counts = statusCounts(<House>[
+        maple,
+        cedar,
+        cedar.copyWith(id: 'b2'),
+      ]);
+      expect(counts[HouseStatus.saved], 1);
+      expect(counts[HouseStatus.tourBooked], 2);
+      expect(counts[HouseStatus.visited], 0);
+      expect(counts[HouseStatus.passed], 0);
+      expect(counts.length, HouseStatus.values.length);
+    });
+  });
+
+  group('HouseStore', () {
+    test('load sorts newest first and reports errors gracefully', () async {
+      final older = makeHouse(id: 'old', createdAt: DateTime(2026, 1, 1));
+      final newer = makeHouse(id: 'new', createdAt: DateTime(2026, 6, 1));
+      final repo = FakeHouseRepository(initial: <House>[older, newer]);
+      final store = HouseStore(repo);
+      await store.load();
+      expect(store.isLoaded, isTrue);
+      expect(store.loadError, isNull);
+      expect(store.houses.map((h) => h.id), <String>['new', 'old']);
+
+      repo.failNextLoad = true;
+      await store.load();
+      expect(store.loadError, isNotNull);
+      expect(store.isLoaded, isTrue);
+      // A failed refresh never wipes the homes already in memory.
+      expect(store.houses.map((h) => h.id), <String>['new', 'old']);
+    });
+
+    test(
+      'saveHouse imports pending photos in the chosen order and trims text',
+      () async {
+        final repo = FakeHouseRepository();
+        final store = HouseStore(repo);
+        await store.load();
+
+        final draft = makeHouse(
+          id: 'h1',
+          title: '  Oak House  ',
+          address: ' 4 Oak Street ',
+          contactName: ' Maya ',
+          listingUrl: ' https://example.com/x ',
+          notes: '  bright  ',
+        );
+        final saved = await store.saveHouse(
+          house: draft,
+          orderedPhotos: const <String>[
+            '/picked/new-cover.jpg',
+            '/stored/old.jpg',
+          ],
+          pendingPhotoPaths: const <String>{'/picked/new-cover.jpg'},
+        );
+
+        expect(repo.importCount, 1);
+        expect(saved.photos, <String>[
+          '/mem/photos/h1_1_new-cover.jpg',
+          '/stored/old.jpg',
+        ]);
+        expect(saved.title, 'Oak House');
+        expect(saved.address, '4 Oak Street');
+        expect(saved.contactName, 'Maya');
+        expect(saved.listingUrl, 'https://example.com/x');
+        expect(saved.notes, 'bright');
+        expect(store.houses.single.id, 'h1');
+        expect(repo.stored.single.photos, saved.photos);
+        expect(saved.createdAt, isNotNull);
+      },
+    );
+
+    test('saveHouse rolls back imported files when the write fails', () async {
+      final existing = makeHouse(id: 'h1', title: 'Original');
+      final repo = FakeHouseRepository(initial: <House>[existing]);
+      final store = HouseStore(repo);
+      await store.load();
+      var notifications = 0;
+      store.addListener(() => notifications++);
+
+      repo.failNextSave = true;
+      await expectLater(
+        store.saveHouse(
+          house: existing.copyWith(title: 'Changed'),
+          orderedPhotos: const <String>['/picked/a.jpg'],
+          pendingPhotoPaths: const <String>{'/picked/a.jpg'},
+        ),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(store.houses.single.title, 'Original');
+      expect(repo.stored.single.title, 'Original');
+      expect(repo.deleted, <String>['/mem/photos/h1_1_a.jpg']);
+      expect(notifications, 0);
+    });
+
+    test(
+      'saveHouse deletes only removed, non-asset photos after committing',
+      () async {
+        final existing = makeHouse(
+          id: 'h1',
+          photos: const <String>[
+            '/storage/old1.jpg',
+            'asset:assets/sample-cover.jpg',
+            '/storage/keep.jpg',
+            '/storage/old2.jpg',
+          ],
+        );
+        final repo = FakeHouseRepository(initial: <House>[existing]);
+        final store = HouseStore(repo);
+        await store.load();
+
+        final saved = await store.saveHouse(
+          house: existing,
+          orderedPhotos: const <String>[
+            '/storage/keep.jpg',
+            'asset:assets/sample-cover.jpg',
+          ],
+          photosToDelete: const <String>[
+            '/storage/old1.jpg',
+            'asset:assets/sample-cover.jpg',
+            '/storage/keep.jpg',
+            '/storage/old2.jpg',
+          ],
+        );
+
+        expect(saved.photos, <String>[
+          '/storage/keep.jpg',
+          'asset:assets/sample-cover.jpg',
+        ]);
+        expect(repo.deleted, <String>[
+          '/storage/old1.jpg',
+          '/storage/old2.jpg',
+        ]);
+      },
+    );
+
+    test('saving an update keeps createdAt and bumps updatedAt', () async {
+      final created = DateTime(2026, 1, 1, 8);
+      final existing = makeHouse(
+        id: 'h1',
+        title: 'Before',
+        createdAt: created,
+        updatedAt: created,
+      );
+      final repo = FakeHouseRepository(initial: <House>[existing]);
+      final store = HouseStore(repo);
+      await store.load();
+
+      final saved = await store.saveHouse(
+        house: existing.copyWith(title: 'After', price: null),
+        orderedPhotos: existing.photos,
+      );
+      expect(saved.title, 'After');
+      expect(saved.price, isNull);
+      expect(saved.createdAt, created);
+      expect(saved.updatedAt.isAfter(created), isTrue);
+      expect(store.houses.single.title, 'After');
+    });
+
+    test(
+      'updateStatus is optimistic and rolls back on write failure',
+      () async {
+        final existing = makeHouse(id: 'h1', status: HouseStatus.saved);
+        final repo = FakeHouseRepository(initial: <House>[existing]);
+        final store = HouseStore(repo);
+        await store.load();
+
+        var seenStatusDuringWrite = HouseStatus.saved;
+        store.addListener(() {
+          seenStatusDuringWrite = store.houses.single.status;
+        });
+
+        await store.updateStatus('h1', HouseStatus.tourBooked);
+        expect(seenStatusDuringWrite, HouseStatus.tourBooked);
+        expect(repo.stored.single.status, HouseStatus.tourBooked);
+        expect(store.houses.single.status, HouseStatus.tourBooked);
+
+        repo.failNextSave = true;
+        await expectLater(
+          store.updateStatus('h1', HouseStatus.visited),
+          throwsA(isA<Exception>()),
+        );
+        expect(store.houses.single.status, HouseStatus.tourBooked);
+        expect(repo.stored.single.status, HouseStatus.tourBooked);
+
+        // Unknown id or same status are harmless no-ops.
+        await store.updateStatus('missing', HouseStatus.visited);
+        await store.updateStatus('h1', HouseStatus.tourBooked);
+        expect(repo.saveCount, 2);
+      },
+    );
+
+    test(
+      'deleteHouse removes photos after committing and restores on failure',
+      () async {
+        final house = makeHouse(
+          id: 'h1',
+          photos: const <String>[
+            '/storage/a.jpg',
+            'asset:assets/sample-cover.jpg',
+            '/storage/b.jpg',
+          ],
+        );
+        final repo = FakeHouseRepository(initial: <House>[house]);
+        final store = HouseStore(repo);
+        await store.load();
+
+        repo.failNextSave = true;
+        await expectLater(store.deleteHouse('h1'), throwsA(isA<Exception>()));
+        expect(store.houses, hasLength(1));
+        expect(repo.deleted, isEmpty);
+
+        await store.deleteHouse('h1');
+        expect(store.houses, isEmpty);
+        expect(repo.stored, isEmpty);
+        expect(repo.deleted, <String>['/storage/a.jpg', '/storage/b.jpg']);
+        await store.deleteHouse('missing');
+      },
+    );
+  });
+
+  group('FileHouseRepository', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('perch_repo_test_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+
+    test('saves and reloads houses, skipping broken records', () async {
+      final repo = FileHouseRepository(directoryProvider: () async => tempDir);
+      final created = DateTime(2026, 5, 4, 12);
+      final house = makeHouse(
+        id: 'h1',
+        title: 'Saved Home',
+        createdAt: created,
+      );
+      await repo.saveHouses(<House>[house]);
+
+      final dataFile = File(
+        '${tempDir.path}${Platform.pathSeparator}perch${Platform.pathSeparator}perch_homes.json',
+      );
+      expect(await dataFile.exists(), isTrue);
+
+      final loaded = await repo.loadHouses();
+      expect(loaded.single.toJson(), house.toJson());
+
+      // Corrupt entries alongside a valid one never hide the rest.
+      await dataFile.writeAsString(
+        jsonEncode(<String, dynamic>{
+          'version': 1,
+          'houses': <dynamic>[
+            'not a map',
+            <String, dynamic>{'id': ''},
+            house.toJson(),
+          ],
+        }),
+      );
+      final afterCorruption = await repo.loadHouses();
+      expect(afterCorruption.map((h) => h.id), <String>['h1']);
+
+      // Legacy bare-list files still load.
+      await dataFile.writeAsString(jsonEncode(<dynamic>[house.toJson()]));
+      expect((await repo.loadHouses()).single.id, 'h1');
+
+      await dataFile.writeAsString('{"unexpected": true}');
+      await expectLater(repo.loadHouses(), throwsA(isA<FormatException>()));
+    });
+
+    test('missing data file returns an empty list', () async {
+      final repo = FileHouseRepository(directoryProvider: () async => tempDir);
+      expect(await repo.loadHouses(), isEmpty);
+    });
+
+    test('importPhoto copies into Perch storage and deletePhoto stays inside it', () async {
+      final repo = FileHouseRepository(directoryProvider: () async => tempDir);
+      final source = File('${tempDir.path}${Platform.pathSeparator}picked.PNG');
+      await source.writeAsBytes(<int>[1, 2, 3, 4]);
+      final outside = File(
+        '${tempDir.path}${Platform.pathSeparator}outside.jpg',
+      );
+      await outside.writeAsBytes(<int>[9]);
+
+      final stored = await repo.importPhoto(source.path, 'home/../1');
+      expect(
+        stored,
+        contains(
+          '${Platform.pathSeparator}perch${Platform.pathSeparator}photos${Platform.pathSeparator}',
+        ),
+      );
+      expect(stored.endsWith('.png'), isTrue);
+      expect(await File(stored).readAsBytes(), <int>[1, 2, 3, 4]);
+
+      // Delete removes the imported copy, not the original.
+      await repo.deletePhoto(stored);
+      expect(await File(stored).exists(), isFalse);
+      expect(await source.exists(), isTrue);
+
+      // Files outside the photo directory and asset entries are left alone.
+      await repo.deletePhoto(outside.path);
+      await repo.deletePhoto('asset:assets/sample-cover.jpg');
+      expect(await outside.exists(), isTrue);
+    });
+  });
+}

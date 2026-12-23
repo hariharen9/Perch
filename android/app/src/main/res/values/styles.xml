@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep Perch light in both system themes; the app uses one warm editorial look. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <!-- No green focus ring around the whole window with a hardware keyboard. -->
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <!-- No green focus ring around the whole window with a hardware keyboard. -->
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+        <item name="android:windowBackground">@color/perch_cream</item>
+    </style>
+</resources>
