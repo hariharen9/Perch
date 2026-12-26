@@ -1,7 +1,11 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/backup_service.dart';
+import '../data/file_house_repository.dart';
 import '../data/house_store.dart';
 import '../data/perch_settings.dart';
 import '../data/sample_house.dart';
@@ -25,6 +29,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _addingSample = false;
   bool _clearingAll = false;
+  bool _exportingBackup = false;
+  bool _restoringBackup = false;
 
   String _currencyCode(String symbol) {
     return switch (symbol) {
@@ -150,6 +156,119 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _showError('Couldn\'t delete your homes. Please try again.');
     } finally {
       if (mounted) setState(() => _clearingAll = false);
+    }
+  }
+
+  Future<void> _exportBackup() async {
+    if (_exportingBackup) return;
+    PerchHaptics.selectionClick();
+    final store = HouseStoreScope.read(context);
+    final settings = SettingsScope.read(context).settings;
+    if (store.houses.isEmpty) {
+      showPerchSnackBar(
+        context,
+        'Save at least one home before exporting a backup.',
+        icon: Icons.info_outline_rounded,
+      );
+      return;
+    }
+    setState(() => _exportingBackup = true);
+    try {
+      final exported = await BackupService.exportToTempFile(
+        houses: store.houses,
+        settings: settings,
+      );
+      if (!mounted) return;
+      final summary = exported.summary;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[
+            XFile(exported.filePath, mimeType: 'application/zip'),
+          ],
+          subject: 'Perch backup',
+          text:
+              'Perch backup: ${summary.houseCount} ${pluralize(summary.houseCount, 'home')}, '
+              '${summary.photoCount} ${pluralize(summary.photoCount, 'photo')}.',
+        ),
+      );
+    } catch (_) {
+      _showError('Couldn\'t export your backup. Please try again.');
+    } finally {
+      if (mounted) setState(() => _exportingBackup = false);
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    if (_restoringBackup) return;
+    PerchHaptics.selectionClick();
+    final store = HouseStoreScope.read(context);
+    final settingsController = SettingsScope.read(context);
+    setState(() => _restoringBackup = true);
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: <String>['zip', 'json'],
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        _showError('Couldn\'t read that backup file.');
+        return;
+      }
+
+      final backup = BackupService.parseBytes(bytes);
+      if (backup.houses.isEmpty) {
+        _showError('No saved homes were found in that backup.');
+        return;
+      }
+
+      if (!mounted) return;
+      final existingIds = store.houses.map((h) => h.id).toSet();
+      final duplicateCount = backup.houses
+          .where((h) => existingIds.contains(h.id))
+          .length;
+
+      final mode = await showModalBottomSheet<RestoreMode>(
+        context: context,
+        isScrollControlled: true,
+        barrierColor: const Color(0x80101814),
+        builder: (_) => _RestoreSheet(
+          backup: backup,
+          duplicateCount: duplicateCount,
+          hasExisting: store.houses.isNotEmpty,
+        ),
+      );
+      if (mode == null || !mounted) return;
+
+      final prepared = await BackupService.prepareRestore(
+        backup: backup,
+        existingHouses: store.houses,
+        mode: mode,
+        repository: FileHouseRepository(),
+      );
+      await store.replaceAll(prepared.houses);
+      if (mode == RestoreMode.replace && backup.settings != null) {
+        await settingsController.setCurrency(backup.settings!.currency);
+        await settingsController.setHaptics(backup.settings!.haptics);
+      }
+
+      if (!mounted) return;
+      final r = prepared.result;
+      final skippedNote = r.skippedCount > 0
+          ? ' (${r.skippedCount} already saved)'
+          : '';
+      showPerchSnackBar(
+        context,
+        'Restored ${r.addedCount} ${pluralize(r.addedCount, 'home')}$skippedNote.',
+        icon: Icons.check_circle_outline_rounded,
+        iconColor: const Color(0xFF9CD3B7),
+      );
+    } on FormatException catch (error) {
+      _showError(error.message);
+    } catch (_) {
+      _showError('Couldn\'t restore that backup. Make sure it\'s a valid Perch ZIP or JSON.');
+    } finally {
+      if (mounted) setState(() => _restoringBackup = false);
     }
   }
 
@@ -368,6 +487,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   color: houseCount == 0
                                       ? PerchColors.line
                                       : PerchColors.faint,
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    const _SectionLabel('BACKUP & RESTORE'),
+                    _SettingsCard(
+                      children: [
+                        _SettingsTile(
+                          key: const ValueKey<String>('settings_export'),
+                          icon: Icons.ios_share_rounded,
+                          title: 'Export backup',
+                          subtitle: houseCount == 0
+                              ? 'Save a home first to create a backup.'
+                              : '$houseCount ${pluralize(houseCount, 'home')} · '
+                                    '${BackupService.countLocalPhotos(store.houses)} '
+                                    '${pluralize(BackupService.countLocalPhotos(store.houses), 'photo')} (ZIP)',
+                          onTap: _exportingBackup ? null : _exportBackup,
+                          trailing: _exportingBackup
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: PerchColors.faint,
+                                ),
+                        ),
+                        const _TileDivider(),
+                        _SettingsTile(
+                          key: const ValueKey<String>('settings_restore'),
+                          icon: Icons.restore_rounded,
+                          title: 'Restore from backup',
+                          subtitle: 'Import a Perch .zip (with photos) or .json.',
+                          onTap: _restoringBackup ? null : _restoreBackup,
+                          trailing: _restoringBackup
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: PerchColors.faint,
                                 ),
                         ),
                       ],
@@ -776,6 +946,125 @@ class _CurrencyOption extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RestoreSheet extends StatelessWidget {
+  const _RestoreSheet({
+    required this.backup,
+    required this.duplicateCount,
+    required this.hasExisting,
+  });
+
+  final ParsedBackup backup;
+  final int duplicateCount;
+  final bool hasExisting;
+
+  @override
+  Widget build(BuildContext context) {
+    final exported = backup.exportedAt != null
+        ? 'Exported ${formatDate(backup.exportedAt!)}'
+        : 'Legacy JSON backup';
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: PerchColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: PerchColors.lineStrong,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Restore backup?',
+              style: TextStyle(
+                fontFamily: 'Fraunces',
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+                letterSpacing: -0.4,
+                color: PerchColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: PerchColors.cream,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${backup.houses.length} ${pluralize(backup.houses.length, 'home')} · '
+                    '${backup.photoCount} ${pluralize(backup.photoCount, 'photo')}',
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: PerchColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    duplicateCount > 0
+                        ? '$exported · $duplicateCount already on this device'
+                        : exported,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: PerchColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(RestoreMode.merge),
+              icon: const Icon(Icons.merge_rounded, size: 19),
+              label: Text(
+                hasExisting ? 'Merge with current homes' : 'Restore homes',
+              ),
+            ),
+            if (hasExisting) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(RestoreMode.replace),
+                icon: const Icon(Icons.swap_horiz_rounded, size: 19),
+                label: const Text('Replace all current homes'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: PerchColors.danger,
+                  side: BorderSide(
+                    color: PerchColors.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
         ),
       ),
     );

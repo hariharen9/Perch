@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:perch/data/backup_service.dart';
 import 'package:perch/data/house_repository.dart';
 import 'package:perch/data/house_store.dart';
+import 'package:perch/data/perch_settings.dart';
 import 'package:perch/domain/house_query.dart';
 import 'package:perch/models/house.dart';
 import 'package:perch/screens/compare_screen.dart';
@@ -848,6 +850,111 @@ void main() {
         bestNumericIndices(<num?>[1000, null], lowerIsBetter: true),
         isEmpty,
       );
+    });
+  });
+
+  group('BackupService', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('perch_backup_test_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+
+    test('round-trips homes, photos, checklist, tour date and settings', () async {
+      final photoFile = File('${tempDir.path}${Platform.pathSeparator}front.jpg');
+      await photoFile.writeAsBytes(<int>[10, 20, 30, 40]);
+
+      final tourAt = DateTime(2026, 12, 29, 10, 30);
+      final home = makeHouse(
+        id: 'b1',
+        title: 'Mango Tree Villa',
+        currency: '₹',
+        price: 12500000,
+        photos: <String>[photoFile.path, 'asset:assets/sample-cover.jpg'],
+      ).copyWith(
+        checklist: const HouseChecklist(vastu: 'East', waterSupply: true),
+        tourDateTime: tourAt,
+        tourReminderMinutesBefore: 60,
+      );
+
+      final built = await BackupService.buildArchive(
+        houses: <House>[home],
+        settings: const PerchSettings(currency: '₹', haptics: false),
+      );
+      expect(built.summary.houseCount, 1);
+      expect(built.summary.photoCount, 1);
+
+      final parsed = BackupService.parseBytes(built.bytes);
+      expect(parsed.houses, hasLength(1));
+      expect(parsed.photoCount, 1);
+      expect(parsed.settings?.haptics, isFalse);
+      expect(parsed.settings?.currency, '₹');
+      expect(parsed.houses.single.checklist.vastu, 'East');
+      expect(parsed.houses.single.tourDateTime, tourAt);
+
+      final repo = FileHouseRepository(directoryProvider: () async => tempDir);
+      final existing = makeHouse(id: 'existing', title: 'Existing Home');
+
+      // Merge keeps existing and adds new.
+      final merged = await BackupService.prepareRestore(
+        backup: parsed,
+        existingHouses: <House>[existing],
+        mode: RestoreMode.merge,
+        repository: repo,
+      );
+      expect(merged.result.addedCount, 1);
+      expect(merged.result.skippedCount, 0);
+      expect(merged.result.totalCount, 2);
+      expect(merged.result.photosRestored, 1);
+
+      final restoredHome = merged.houses.firstWhere((h) => h.id == 'b1');
+      expect(restoredHome.photos, hasLength(2));
+      expect(await File(restoredHome.photos.first).readAsBytes(), <int>[10, 20, 30, 40]);
+      expect(restoredHome.photos.last, 'asset:assets/sample-cover.jpg');
+
+      // Merge again skips duplicate ID.
+      final mergedAgain = await BackupService.prepareRestore(
+        backup: parsed,
+        existingHouses: merged.houses,
+        mode: RestoreMode.merge,
+        repository: repo,
+      );
+      expect(mergedAgain.result.addedCount, 0);
+      expect(mergedAgain.result.skippedCount, 1);
+
+      // Replace keeps only backed-up homes.
+      final replaced = await BackupService.prepareRestore(
+        backup: parsed,
+        existingHouses: <House>[existing],
+        mode: RestoreMode.replace,
+        repository: repo,
+      );
+      expect(replaced.result.totalCount, 1);
+      expect(replaced.houses.single.id, 'b1');
+    });
+
+    test('rejects unsafe zip photo entry names', () {
+      expect(BackupService.isSafePhotoEntry('photos/0001.jpg'), isTrue);
+      expect(BackupService.isSafePhotoEntry('photos/../evil.jpg'), isFalse);
+      expect(BackupService.isSafePhotoEntry('photos/sub/0001.jpg'), isFalse);
+      expect(BackupService.isSafePhotoEntry('/etc/passwd'), isFalse);
+    });
+
+    test('parses legacy plain JSON backups', () {
+      final home = makeHouse(id: 'legacy1', title: 'Legacy Home');
+      final bytes = utf8.encode(
+        jsonEncode(<String, dynamic>{
+          'version': 1,
+          'houses': <dynamic>[home.toJson()],
+        }),
+      );
+      final parsed = BackupService.parseBytes(Uint8List.fromList(bytes));
+      expect(parsed.houses.single.id, 'legacy1');
+      expect(parsed.photoCount, 0);
     });
   });
 }

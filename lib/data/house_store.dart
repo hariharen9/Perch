@@ -272,6 +272,32 @@ class HouseStore extends ChangeNotifier {
       } catch (_) {}
     }
   }
+
+  /// Replaces the entire collection (used by backup restore), rolls back if
+  /// persistence fails, and resyncs scheduled tour reminders.
+  Future<void> replaceAll(List<House> nextHouses) async {
+    final previous = List<House>.of(_houses);
+    final next = List<House>.of(nextHouses);
+
+    _houses
+      ..clear()
+      ..addAll(next);
+    _sortByNewest();
+    notifyListeners();
+
+    try {
+      await _repository.saveHouses(_houses);
+    } catch (_) {
+      _houses
+        ..clear()
+        ..addAll(previous);
+      _sortByNewest();
+      notifyListeners();
+      rethrow;
+    }
+
+    await _reminders.syncAll(_houses);
+  }
 }
 
 /// Lightweight dependency injection without a state-management package.
