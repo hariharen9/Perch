@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/formatters.dart';
+import '../utils/geo.dart';
 import '../utils/haptics.dart';
 
 /// Shown in Settings › About.
@@ -21,6 +22,7 @@ class PerchSettings {
     this.currency = '₹',
     this.haptics = true,
     this.themeMode = ThemeMode.system,
+    this.commutePins = const <CommutePin>[],
   });
 
   /// Currency symbol used for new homes and the sample home.
@@ -32,15 +34,20 @@ class PerchSettings {
   /// Light, dark, or follow system appearance.
   final ThemeMode themeMode;
 
+  /// Saved anchor pins (office, school, parents' house, etc.) for commute context.
+  final List<CommutePin> commutePins;
+
   PerchSettings copyWith({
     String? currency,
     bool? haptics,
     ThemeMode? themeMode,
+    List<CommutePin>? commutePins,
   }) {
     return PerchSettings(
       currency: currency ?? this.currency,
       haptics: haptics ?? this.haptics,
       themeMode: themeMode ?? this.themeMode,
+      commutePins: commutePins ?? this.commutePins,
     );
   }
 
@@ -49,6 +56,7 @@ class PerchSettings {
     'currency': currency,
     'haptics': haptics,
     'themeMode': themeMode.name,
+    'commutePins': commutePins.map((p) => p.toJson()).toList(growable: false),
   };
 
   factory PerchSettings.fromJson(Map<String, dynamic> json) {
@@ -60,12 +68,23 @@ class PerchSettings {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    final pins = <CommutePin>[];
+    final rawPins = json['commutePins'];
+    if (rawPins is List) {
+      for (final item in rawPins) {
+        if (item is! Map) continue;
+        try {
+          pins.add(CommutePin.fromJson(Map<String, dynamic>.from(item)));
+        } catch (_) {}
+      }
+    }
     return PerchSettings(
       currency: symbol is String && kSupportedCurrencies.contains(symbol)
           ? symbol
           : '₹',
       haptics: haptic is bool ? haptic : true,
       themeMode: mode,
+      commutePins: List<CommutePin>.unmodifiable(pins),
     );
   }
 }
@@ -150,6 +169,20 @@ class SettingsController extends ChangeNotifier {
   String get currency => _settings.currency;
   bool get haptics => _settings.haptics;
   ThemeMode get themeMode => _settings.themeMode;
+  List<CommutePin> get commutePins => _settings.commutePins;
+
+  Future<void> addCommutePin(CommutePin pin) async {
+    final next = <CommutePin>[..._settings.commutePins, pin];
+    await _commit(_settings.copyWith(commutePins: List.unmodifiable(next)));
+  }
+
+  Future<void> removeCommutePin(String pinId) async {
+    final next = _settings.commutePins
+        .where((p) => p.id != pinId)
+        .toList(growable: false);
+    if (next.length == _settings.commutePins.length) return;
+    await _commit(_settings.copyWith(commutePins: List.unmodifiable(next)));
+  }
 
   Future<void> load() async {
     try {

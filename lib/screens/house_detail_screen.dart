@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/house_store.dart';
+import '../data/perch_settings.dart';
 import '../models/house.dart';
 import '../services/reminder_service.dart';
 import '../theme/perch_theme.dart';
 import '../theme/status_style.dart';
 import '../utils/formatters.dart';
+import '../utils/geo.dart';
 import '../utils/house_actions.dart';
 import '../utils/links.dart';
 import '../widgets/dialogs.dart';
@@ -17,6 +19,7 @@ import '../widgets/status_pill.dart';
 import '../widgets/status_tracker.dart';
 import '../widgets/tour_schedule_sheet.dart';
 import 'house_form_screen.dart';
+import 'map_screen.dart';
 import 'photo_viewer_screen.dart';
 
 class HouseDetailScreen extends StatefulWidget {
@@ -538,6 +541,17 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                         const SizedBox(height: 14),
                         _SpecsCard(house: house),
                       ],
+                      const SizedBox(height: 14),
+                      _CommuteCard(
+                        house: house,
+                        onOpenMap: () {
+                          Navigator.of(context).push<void>(
+                            PerchPageRoute<void>(
+                              builder: (_) => MapScreen(focusHouseId: house.id),
+                            ),
+                          );
+                        },
+                      ),
                       const SizedBox(height: 24),
                       _ChecklistCard(
                         house: house,
@@ -1167,6 +1181,137 @@ class _SpecCell extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CommuteCard extends StatelessWidget {
+  const _CommuteCard({required this.house, required this.onOpenMap});
+
+  final House house;
+  final VoidCallback onOpenMap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final pins = SettingsScope.of(context).commutePins;
+    final hasCoords = house.hasCoordinates;
+
+    return Material(
+      color: p.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: p.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpenMap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: p.pineSoft,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.commute_rounded, size: 18, color: p.pine),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hasCoords && pins.isNotEmpty
+                              ? 'Commute estimates'
+                              : 'Map & commute view',
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: p.ink,
+                          ),
+                        ),
+                        Text(
+                          !hasCoords
+                              ? 'Pin this home on the map to see distances.'
+                              : (pins.isEmpty
+                                    ? 'Add office, school, or parents\' house pins.'
+                                    : 'Tap to explore on map with route lines.'),
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11.5,
+                            color: p.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: p.faint),
+                ],
+              ),
+              if (hasCoords && pins.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final pin in pins)
+                      Builder(
+                        builder: (_) {
+                          final km = haversineKm(
+                            house.latitude!,
+                            house.longitude!,
+                            pin.latitude,
+                            pin.longitude,
+                          );
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.cream,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(color: p.line),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  pin.kind.icon,
+                                  size: 13,
+                                  color: p.terracottaDeep,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${pin.displayLabel}: ${formatDistanceKm(km)} · ${estimateCommuteLabel(km)}',
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -49,6 +49,8 @@ House buildSampleHouse({DateTime? now, String? currency}) {
       superBuiltUpAreaSqft: 1720,
       monthlyMaintenance: 4500,
     ),
+    latitude: 12.9716,
+    longitude: 77.6412,
     createdAt: created,
     updatedAt: created,
   );

@@ -12,6 +12,7 @@ import 'package:perch/domain/house_query.dart';
 import 'package:perch/models/house.dart';
 import 'package:perch/screens/compare_screen.dart';
 import 'package:perch/utils/formatters.dart';
+import 'package:perch/utils/geo.dart';
 import 'package:perch/utils/input_formatters.dart';
 import 'package:perch/utils/links.dart';
 import 'package:perch/utils/share_listing_parser.dart';
@@ -1062,6 +1063,73 @@ void main() {
           'https://cdn.example.com/1.jpg',
         ]),
       );
+    });
+  });
+
+  group('Geo and commute helpers', () {
+    test('parseCoordsFromMapsUrl handles common Google Maps URLs', () {
+      final at = parseCoordsFromMapsUrl(
+        'https://www.google.com/maps/place/Indiranagar/@12.9716,77.6412,15z',
+      );
+      expect(at?.lat, closeTo(12.9716, 0.0001));
+      expect(at?.lng, closeTo(77.6412, 0.0001));
+
+      final pin = parseCoordsFromMapsUrl(
+        'https://www.google.com/maps/place/X/data=!3d12.9352!4d77.6245',
+      );
+      expect(pin?.lat, closeTo(12.9352, 0.0001));
+      expect(pin?.lng, closeTo(77.6245, 0.0001));
+
+      final q = parseCoordsFromMapsUrl(
+        'https://www.google.com/maps?q=19.0760,72.8777',
+      );
+      expect(q?.lat, closeTo(19.0760, 0.0001));
+      expect(q?.lng, closeTo(72.8777, 0.0001));
+
+      expect(parseCoordsFromMapsUrl('12.9716, 77.6412')?.lat, closeTo(12.9716, 0.0001));
+      expect(parseCoordsFromMapsUrl('not a coordinate'), isNull);
+      expect(parseCoordsFromMapsUrl('95.0, 77.0'), isNull);
+    });
+
+    test('distance and commute estimates format naturally', () {
+      // Indiranagar to MG Road Bengaluru (~3.7 km straight line)
+      final km = haversineKm(12.9716, 77.6412, 12.9756, 77.6066);
+      expect(km, greaterThan(3.0));
+      expect(km, lessThan(4.5));
+      expect(formatDistanceKm(0.64), '640 m');
+      expect(formatDistanceKm(3.8), '3.8 km');
+      expect(formatDistanceKm(14.6), '15 km');
+      expect(estimateCommuteLabel(3.8), contains('min'));
+      expect(estimateCommuteLabel(40), contains('h'));
+    });
+
+    test('CommutePin and House coordinates round-trip in JSON', () {
+      const pin = CommutePin(
+        id: 'p1',
+        label: 'Manyata Office',
+        kind: CommutePinKind.office,
+        latitude: 13.0451,
+        longitude: 77.6203,
+      );
+      final settings = PerchSettings(commutePins: <CommutePin>[pin]);
+      final restoredSettings = PerchSettings.fromJson(
+        jsonDecode(jsonEncode(settings.toJson())) as Map<String, dynamic>,
+      );
+      expect(restoredSettings.commutePins, hasLength(1));
+      expect(restoredSettings.commutePins.single.displayLabel, 'Manyata Office');
+      expect(restoredSettings.commutePins.single.kind, CommutePinKind.office);
+
+      final home = makeHouse(id: 'geo1').copyWith(
+        latitude: 12.9716,
+        longitude: 77.6412,
+      );
+      expect(home.hasCoordinates, isTrue);
+      final restoredHome = House.fromJson(
+        jsonDecode(jsonEncode(home.toJson())) as Map<String, dynamic>,
+      );
+      expect(restoredHome.latitude, closeTo(12.9716, 0.0001));
+      expect(restoredHome.longitude, closeTo(77.6412, 0.0001));
+      expect(home.copyWith(latitude: null).hasCoordinates, isFalse);
     });
   });
 }

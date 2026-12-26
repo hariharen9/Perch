@@ -19,6 +19,7 @@ import '../widgets/perch_snack_bar.dart';
 import 'compare_screen.dart';
 import 'house_detail_screen.dart';
 import 'house_form_screen.dart';
+import 'map_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -176,6 +177,14 @@ class _HomeScreenState extends State<HomeScreen> {
     PerchHaptics.selectionClick();
     await Navigator.of(context).push<void>(
       PerchPageRoute<void>(builder: (_) => const CompareScreen()),
+    );
+  }
+
+  Future<void> _openMap() async {
+    FocusScope.of(context).unfocus();
+    PerchHaptics.selectionClick();
+    await Navigator.of(context).push<void>(
+      PerchPageRoute<void>(builder: (_) => const MapScreen()),
     );
   }
 
@@ -418,6 +427,15 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 const PerchWordmark(),
                 const Spacer(),
+                if (houses.isNotEmpty) ...[
+                  _HeaderIconButton(
+                    key: const ValueKey<String>('open_map'),
+                    icon: Icons.map_outlined,
+                    tooltip: 'Map & commute view',
+                    onTap: _openMap,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (houses.length >= 2) ...[
                   _HeaderIconButton(
                     key: const ValueKey<String>('open_compare'),
@@ -426,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: _openCompare,
                   ),
                   const SizedBox(width: 8),
-                ] else ...[
+                ] else if (houses.isEmpty) ...[
                   const _OnDeviceChip(),
                   const SizedBox(width: 8),
                 ],

@@ -191,6 +191,8 @@ class House {
     this.checklist = const HouseChecklist(),
     this.tourDateTime,
     this.tourReminderMinutesBefore,
+    this.latitude,
+    this.longitude,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -218,8 +220,18 @@ class House {
   final HouseChecklist checklist;
   final DateTime? tourDateTime;
   final int? tourReminderMinutesBefore;
+  final double? latitude;
+  final double? longitude;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      latitude! >= -90 &&
+      latitude! <= 90 &&
+      longitude! >= -180 &&
+      longitude! <= 180;
 
   static final Random _random = Random();
 
@@ -271,6 +283,8 @@ class House {
     HouseChecklist? checklist,
     Object? tourDateTime = _unset,
     Object? tourReminderMinutesBefore = _unset,
+    Object? latitude = _unset,
+    Object? longitude = _unset,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -299,6 +313,12 @@ class House {
       tourReminderMinutesBefore: identical(tourReminderMinutesBefore, _unset)
           ? this.tourReminderMinutesBefore
           : tourReminderMinutesBefore as int?,
+      latitude: identical(latitude, _unset)
+          ? this.latitude
+          : latitude as double?,
+      longitude: identical(longitude, _unset)
+          ? this.longitude
+          : longitude as double?,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -326,6 +346,8 @@ class House {
       'checklist': checklist.toJson(),
       'tourDateTime': tourDateTime?.toIso8601String(),
       'tourReminderMinutesBefore': tourReminderMinutesBefore,
+      'latitude': latitude,
+      'longitude': longitude,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -379,9 +401,17 @@ class House {
       tourReminderMinutesBefore: tourReminder != null && tourReminder >= 0
           ? tourReminder
           : null,
+      latitude: _doubleOrNull(json['latitude']),
+      longitude: _doubleOrNull(json['longitude']),
       createdAt: created,
       updatedAt: updated,
     );
+  }
+
+  static double? _doubleOrNull(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 
   static String _string(Object? value, {String fallback = ''}) {

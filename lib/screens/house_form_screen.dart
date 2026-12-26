@@ -12,6 +12,7 @@ import '../services/share_capture_service.dart';
 import '../theme/perch_theme.dart';
 import '../theme/status_style.dart';
 import '../utils/formatters.dart';
+import '../utils/geo.dart';
 import '../utils/haptics.dart';
 import '../utils/input_formatters.dart';
 import '../utils/links.dart';
@@ -660,6 +661,9 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
         ? ''
         : normalizeWebUrl(extractFirstUrl(listingInput) ?? listingInput);
     final mapsUrl = normalizeMapsInput(_mapsController.text);
+    final coordsFromLink = parseCoordsFromMapsUrl(_mapsController.text);
+    final nextLat = coordsFromLink?.lat ?? existing?.latitude;
+    final nextLng = coordsFromLink?.lng ?? existing?.longitude;
 
     final draft = House(
       id: existing?.id ?? House.newId(),
@@ -694,6 +698,8 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
       tourReminderMinutesBefore: _tourDateTime == null
           ? null
           : _tourReminderMinutes,
+      latitude: nextLat,
+      longitude: nextLng,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );

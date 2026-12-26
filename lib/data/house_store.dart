@@ -179,6 +179,39 @@ class HouseStore extends ChangeNotifier {
     await _reminders.syncForHouse(updated);
   }
 
+  /// Updates the saved map pin coordinates for a home.
+  Future<void> updateCoordinates(
+    String id, {
+    required double? latitude,
+    required double? longitude,
+  }) async {
+    final index = _houses.indexWhere((h) => h.id == id);
+    if (index == -1) return;
+
+    final previous = List<House>.of(_houses);
+    final updated = _houses[index].copyWith(
+      latitude: latitude,
+      longitude: longitude,
+      updatedAt: DateTime.now(),
+    );
+    final next = List<House>.of(_houses)..[index] = updated;
+
+    _houses
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+
+    try {
+      await _repository.saveHouses(next);
+    } catch (_) {
+      _houses
+        ..clear()
+        ..addAll(previous);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   /// Moves a home along the pipeline instantly, with rollback on write error.
   Future<void> updateStatus(String id, HouseStatus status) async {
     final index = _houses.indexWhere((h) => h.id == id);
