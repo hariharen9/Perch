@@ -7,6 +7,7 @@ import 'package:perch/data/house_repository.dart';
 import 'package:perch/data/house_store.dart';
 import 'package:perch/domain/house_query.dart';
 import 'package:perch/models/house.dart';
+import 'package:perch/screens/compare_screen.dart';
 import 'package:perch/utils/formatters.dart';
 import 'package:perch/utils/input_formatters.dart';
 import 'package:perch/utils/links.dart';
@@ -826,6 +827,27 @@ void main() {
       await repo.deletePhoto(outside.path);
       await repo.deletePhoto('asset:assets/sample-cover.jpg');
       expect(await outside.exists(), isTrue);
+    });
+  });
+
+  group('Compare helpers', () {
+    test('bestNumericIndices picks lowest or highest and skips ties', () {
+      expect(
+        bestNumericIndices(<num?>[12500000, 9500000, 11000000], lowerIsBetter: true),
+        <int>{1},
+      );
+      expect(
+        bestNumericIndices(<num?>[1200, 1720, 1720], lowerIsBetter: false),
+        <int>{1, 2},
+      );
+      expect(
+        bestNumericIndices(<num?>[1000, 1000], lowerIsBetter: true),
+        isEmpty,
+      );
+      expect(
+        bestNumericIndices(<num?>[1000, null], lowerIsBetter: true),
+        isEmpty,
+      );
     });
   });
 }

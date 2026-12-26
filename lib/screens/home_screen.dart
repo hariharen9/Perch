@@ -15,6 +15,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/house_card.dart';
 import '../widgets/house_photo.dart';
 import '../widgets/perch_snack_bar.dart';
+import 'compare_screen.dart';
 import 'house_detail_screen.dart';
 import 'house_form_screen.dart';
 import 'settings_screen.dart';
@@ -144,6 +145,14 @@ class _HomeScreenState extends State<HomeScreen> {
     PerchHaptics.selectionClick();
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
+  Future<void> _openCompare() async {
+    FocusScope.of(context).unfocus();
+    PerchHaptics.selectionClick();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const CompareScreen()),
     );
   }
 
@@ -353,10 +362,22 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const PerchWordmark(),
               const Spacer(),
-              const _OnDeviceChip(),
-              const SizedBox(width: 8),
-              _SettingsButton(
+              if (houses.length >= 2) ...[
+                _HeaderIconButton(
+                  key: const ValueKey<String>('open_compare'),
+                  icon: Icons.compare_arrows_rounded,
+                  tooltip: 'Compare homes',
+                  onTap: _openCompare,
+                ),
+                const SizedBox(width: 8),
+              ] else ...[
+                const _OnDeviceChip(),
+                const SizedBox(width: 8),
+              ],
+              _HeaderIconButton(
                 key: const ValueKey<String>('open_settings'),
+                icon: Icons.tune_rounded,
+                tooltip: 'Settings',
                 onTap: _openSettings,
               ),
             ],
@@ -613,18 +634,25 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _SettingsButton extends StatelessWidget {
-  const _SettingsButton({super.key, required this.onTap});
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Settings',
+      message: tooltip,
       child: Semantics(
         button: true,
-        label: 'Settings',
+        label: tooltip,
         child: Material(
           color: PerchColors.surface,
           shape: const CircleBorder(side: BorderSide(color: PerchColors.line)),
@@ -632,14 +660,10 @@ class _SettingsButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             customBorder: const CircleBorder(),
-            child: const SizedBox(
+            child: SizedBox(
               width: 38,
               height: 38,
-              child: Icon(
-                Icons.tune_rounded,
-                size: 19,
-                color: PerchColors.ink,
-              ),
+              child: Icon(icon, size: 19, color: PerchColors.ink),
             ),
           ),
         ),
