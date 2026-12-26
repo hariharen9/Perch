@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "app.perch.perch"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
