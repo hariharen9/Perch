@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../models/house.dart';
+import '../services/reminder_service.dart';
 import 'house_repository.dart';
 
 /// Holds the collection in memory, keeps order stable, and makes every write
 /// either succeed completely or leave the previous state untouched.
 class HouseStore extends ChangeNotifier {
-  HouseStore(this._repository);
+  HouseStore(this._repository, {ReminderService? reminders})
+    : _reminders = reminders ?? const NoopReminderService();
 
   final HouseRepository _repository;
+  final ReminderService _reminders;
   final List<House> _houses = [];
+
+  ReminderService get reminders => _reminders;
 
   bool _loaded = false;
   Object? _loadError;
@@ -122,7 +127,56 @@ class HouseStore extends ChangeNotifier {
         await _repository.deletePhoto(path);
       } catch (_) {}
     }
+    await _reminders.syncForHouse(saved);
     return saved;
+  }
+
+  /// Updates the scheduled tour date/time & reminder for a home and syncs
+  /// the local notification. Rolls back cleanly if persistence fails.
+  Future<void> updateTour(
+    String id, {
+    required DateTime? tourDateTime,
+    required int? reminderMinutesBefore,
+    bool markTourBooked = false,
+  }) async {
+    final index = _houses.indexWhere((h) => h.id == id);
+    if (index == -1) return;
+
+    final current = _houses[index];
+    final previous = List<House>.of(_houses);
+    final nextStatus =
+        markTourBooked &&
+            tourDateTime != null &&
+            (current.status == HouseStatus.saved ||
+                current.status == HouseStatus.contacted)
+        ? HouseStatus.tourBooked
+        : current.status;
+    final updated = current.copyWith(
+      tourDateTime: tourDateTime,
+      tourReminderMinutesBefore: tourDateTime == null
+          ? null
+          : reminderMinutesBefore,
+      status: nextStatus,
+      updatedAt: DateTime.now(),
+    );
+    final next = List<House>.of(_houses)..[index] = updated;
+
+    _houses
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+
+    try {
+      await _repository.saveHouses(next);
+    } catch (_) {
+      _houses
+        ..clear()
+        ..addAll(previous);
+      notifyListeners();
+      rethrow;
+    }
+
+    await _reminders.syncForHouse(updated);
   }
 
   /// Moves a home along the pipeline instantly, with rollback on write error.
@@ -151,6 +205,8 @@ class HouseStore extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+
+    await _reminders.syncForHouse(updated);
   }
 
   Future<void> deleteHouse(String id) async {
@@ -176,6 +232,7 @@ class HouseStore extends ChangeNotifier {
       rethrow;
     }
 
+    await _reminders.cancelForHouse(id);
     for (final path in removed.photos) {
       if (path.startsWith('asset:')) continue;
       try {
@@ -208,6 +265,7 @@ class HouseStore extends ChangeNotifier {
       rethrow;
     }
 
+    await _reminders.cancelAll();
     for (final path in removedPhotos) {
       try {
         await _repository.deletePhoto(path);

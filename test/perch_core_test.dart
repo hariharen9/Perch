@@ -262,6 +262,31 @@ void main() {
       expect(relativeDay(DateTime(2026, 9, 14), now: now), '3 months ago');
       final lastYear = DateTime(2025, 12, 23);
       expect(relativeDay(lastYear, now: now), formatDate(lastYear, now: now));
+
+      expect(
+        formatTourDateTime(DateTime(2026, 12, 23, 10, 30), now: now),
+        'Today · 10:30 AM',
+      );
+      expect(
+        formatTourDateTime(DateTime(2026, 12, 24, 16, 5), now: now),
+        'Tomorrow · 4:05 PM',
+      );
+      expect(
+        formatTourDateTime(DateTime(2026, 12, 26, 11, 0), now: now),
+        'Sat, 26 Dec · 11:00 AM',
+      );
+      expect(
+        formatTourCountdown(DateTime(2026, 12, 22, 10, 0), now: now),
+        'Past visit',
+      );
+      expect(
+        formatTourCountdown(DateTime(2026, 12, 24, 10, 0), now: now),
+        'Tomorrow',
+      );
+      expect(
+        formatTourCountdown(DateTime(2026, 12, 27, 10, 0), now: now),
+        'In 4 days',
+      );
     });
 
     test('initials and pluralization', () {

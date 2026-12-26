@@ -193,6 +193,56 @@ String formatDate(DateTime date, {DateTime? now}) {
   return sameYear ? base : '$base ${date.year}';
 }
 
+const List<String> _weekdays = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+String _formatTime12h(DateTime date) {
+  final hour24 = date.hour;
+  final period = hour24 >= 12 ? 'PM' : 'AM';
+  final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$hour12:$minute $period';
+}
+
+/// Human-friendly visit slot, e.g. `Sat, 28 Dec · 10:30 AM`.
+String formatTourDateTime(DateTime date, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final target = DateTime(date.year, date.month, date.day);
+  final days = target.difference(today).inDays;
+  final time = _formatTime12h(date);
+  if (days == 0) return 'Today · $time';
+  if (days == 1) return 'Tomorrow · $time';
+  final weekday = _weekdays[date.weekday - 1];
+  return '$weekday, ${formatDate(date, now: reference)} · $time';
+}
+
+/// Short relative label for a scheduled visit (e.g. `In 2 days`, `Past visit`).
+String formatTourCountdown(DateTime date, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  if (!date.isAfter(reference)) return 'Past visit';
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final target = DateTime(date.year, date.month, date.day);
+  final days = target.difference(today).inDays;
+  if (days == 0) {
+    final minutes = date.difference(reference).inMinutes;
+    if (minutes < 60) {
+      return minutes <= 1 ? 'Starting soon' : 'In $minutes min';
+    }
+    final hours = date.difference(reference).inHours;
+    return 'In $hours ${pluralize(hours, 'hr')}';
+  }
+  if (days == 1) return 'Tomorrow';
+  return 'In $days days';
+}
+
 /// Friendly calendar-day distance: Today, Yesterday, 3 days ago, 2 weeks ago.
 String relativeDay(DateTime value, {DateTime? now}) {
   final reference = now ?? DateTime.now();

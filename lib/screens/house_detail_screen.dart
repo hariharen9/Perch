@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/house_store.dart';
 import '../models/house.dart';
+import '../services/reminder_service.dart';
 import '../theme/perch_theme.dart';
 import '../theme/status_style.dart';
 import '../utils/formatters.dart';
@@ -13,6 +14,7 @@ import '../widgets/house_photo.dart';
 import '../widgets/perch_snack_bar.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/status_tracker.dart';
+import '../widgets/tour_schedule_sheet.dart';
 import 'house_form_screen.dart';
 import 'photo_viewer_screen.dart';
 
@@ -99,6 +101,46 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     if (picked != null && mounted) {
       final latest = HouseStoreScope.read(context).houseById(house.id) ?? house;
       await _changeStatus(latest, picked);
+    }
+  }
+
+  Future<void> _scheduleVisit(House house) async {
+    FocusScope.of(context).unfocus();
+    final result = await showTourScheduleSheet(
+      context,
+      houseTitle: house.displayTitle,
+      initialDateTime: house.tourDateTime,
+      initialReminderMinutes: house.tourReminderMinutesBefore,
+    );
+    if (result == null || !mounted) return;
+    final store = HouseStoreScope.read(context);
+    if (result.tourDateTime != null && result.reminderMinutesBefore != null) {
+      await store.reminders.requestPermission();
+    }
+    try {
+      await store.updateTour(
+        house.id,
+        tourDateTime: result.tourDateTime,
+        reminderMinutesBefore: result.reminderMinutesBefore,
+        markTourBooked: true,
+      );
+      if (!mounted) return;
+      showPerchSnackBar(
+        context,
+        result.tourDateTime == null
+            ? 'Visit schedule cleared.'
+            : 'Visit set for ${formatTourDateTime(result.tourDateTime!)}.',
+        icon: Icons.event_available_rounded,
+        iconColor: const Color(0xFF9CD3B7),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showPerchSnackBar(
+        context,
+        'Couldn\'t save the visit time. Please try again.',
+        icon: Icons.error_outline_rounded,
+        iconColor: const Color(0xFFF3B18E),
+      );
     }
   }
 
@@ -472,6 +514,14 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                             _changeStatus(house, status),
                         onOpenStatusSheet: () => _pickStatusFromSheet(house),
                       ),
+                      if (house.status == HouseStatus.tourBooked ||
+                          house.tourDateTime != null) ...[
+                        const SizedBox(height: 12),
+                        _VisitCard(
+                          house: house,
+                          onTap: () => _scheduleVisit(house),
+                        ),
+                      ],
                       if (house.hasSpecs) ...[
                         const SizedBox(height: 14),
                         _SpecsCard(house: house),
@@ -827,6 +877,101 @@ class _ProgressCard extends StatelessWidget {
             onChanged: onChangeStatus,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _VisitCard extends StatelessWidget {
+  const _VisitCard({required this.house, required this.onTap});
+
+  final House house;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final visitAt = house.tourDateTime;
+    final hasVisit = visitAt != null;
+    final isPast = hasVisit && !visitAt.isAfter(DateTime.now());
+    final bg = hasVisit
+        ? (isPast ? PerchColors.creamDeep : PerchColors.terracottaSoft)
+        : PerchColors.surface;
+    final accent = hasVisit
+        ? (isPast ? PerchColors.muted : PerchColors.terracottaDeep)
+        : PerchColors.pine;
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: hasVisit
+              ? accent.withValues(alpha: 0.22)
+              : PerchColors.line,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: hasVisit ? 0.78 : 1),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  hasVisit
+                      ? Icons.event_available_rounded
+                      : Icons.calendar_today_outlined,
+                  size: 18,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasVisit
+                          ? formatTourDateTime(visitAt)
+                          : 'Schedule visit & reminder',
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: PerchColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      hasVisit
+                          ? '${formatTourCountdown(visitAt)} · ${reminderLeadLabel(house.tourReminderMinutesBefore)}'
+                          : 'Get a gentle notification before your tour.',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: hasVisit ? accent : PerchColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                hasVisit ? Icons.edit_calendar_outlined : Icons.chevron_right_rounded,
+                size: 19,
+                color: accent,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

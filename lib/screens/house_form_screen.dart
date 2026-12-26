@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../data/house_store.dart';
 import '../data/perch_settings.dart';
 import '../models/house.dart';
+import '../services/reminder_service.dart';
 import '../theme/perch_theme.dart';
 import '../theme/status_style.dart';
 import '../utils/formatters.dart';
@@ -16,6 +17,7 @@ import '../utils/links.dart';
 import '../widgets/house_photo.dart';
 import '../widgets/perch_snack_bar.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/tour_schedule_sheet.dart';
 
 /// What the form returns to whichever screen opened it.
 class HouseFormResult {
@@ -74,6 +76,8 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
   bool? _coveredParking;
   bool? _lift;
   bool? _gatedSociety;
+  DateTime? _tourDateTime;
+  int? _tourReminderMinutes;
 
   /// Ordered gallery: existing stored paths plus newly picked local paths.
   final List<String> _photos = <String>[];
@@ -181,6 +185,8 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
     _coveredParking = checklist.coveredParking;
     _lift = checklist.lift;
     _gatedSociety = checklist.gatedSociety;
+    _tourDateTime = existing?.tourDateTime;
+    _tourReminderMinutes = existing?.tourReminderMinutesBefore;
 
     _status = existing?.status ?? HouseStatus.saved;
     _photos.addAll(existing?.photos ?? const <String>[]);
@@ -592,6 +598,10 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
         superBuiltUpAreaSqft: _parseDigits(_superBuiltUpController),
         monthlyMaintenance: _parseDigits(_maintenanceController),
       ),
+      tourDateTime: _tourDateTime,
+      tourReminderMinutesBefore: _tourDateTime == null
+          ? null
+          : _tourReminderMinutes,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );
@@ -1003,6 +1013,94 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                             ),
                           ],
                         ),
+                        if (_status == HouseStatus.tourBooked ||
+                            _tourDateTime != null) ...[
+                          const SizedBox(height: 12),
+                          Material(
+                            color: _tourDateTime != null
+                                ? PerchColors.terracottaSoft
+                                : PerchColors.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: _tourDateTime != null
+                                    ? PerchColors.terracottaDeep.withValues(
+                                        alpha: 0.25,
+                                      )
+                                    : PerchColors.line,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                FocusScope.of(context).unfocus();
+                                final store = HouseStoreScope.read(context);
+                                final title =
+                                    _titleController.text.trim().isNotEmpty
+                                    ? _titleController.text.trim()
+                                    : (_addressController.text.trim().isNotEmpty
+                                          ? _addressController.text.trim()
+                                          : 'This home');
+                                final result = await showTourScheduleSheet(
+                                  context,
+                                  houseTitle: title,
+                                  initialDateTime: _tourDateTime,
+                                  initialReminderMinutes: _tourReminderMinutes,
+                                );
+                                if (result == null || !mounted) return;
+                                if (result.tourDateTime != null &&
+                                    result.reminderMinutesBefore != null) {
+                                  await store.reminders.requestPermission();
+                                }
+                                if (!mounted) return;
+                                setState(() {
+                                  _tourDateTime = result.tourDateTime;
+                                  _tourReminderMinutes =
+                                      result.reminderMinutesBefore;
+                                  _dirty = true;
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 11,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _tourDateTime != null
+                                          ? Icons.event_available_rounded
+                                          : Icons.calendar_today_outlined,
+                                      size: 18,
+                                      color: _tourDateTime != null
+                                          ? PerchColors.terracottaDeep
+                                          : PerchColors.pine,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _tourDateTime != null
+                                            ? '${formatTourDateTime(_tourDateTime!)} · ${reminderLeadLabel(_tourReminderMinutes)}'
+                                            : 'Set visit date & reminder',
+                                        style: const TextStyle(
+                                          fontFamily: 'Manrope',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: PerchColors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 19,
+                                      color: PerchColors.muted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

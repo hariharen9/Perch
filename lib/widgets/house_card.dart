@@ -386,6 +386,46 @@ class _HouseCardState extends State<HouseCard> {
                             ],
                           ),
                         ],
+                        if (house.tourDateTime != null &&
+                            house.tourDateTime!.isAfter(DateTime.now()) &&
+                            house.status != HouseStatus.visited &&
+                            house.status != HouseStatus.passed) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: PerchColors.terracottaSoft,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.event_available_rounded,
+                                  size: 13,
+                                  color: PerchColors.terracottaDeep,
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    'Visit: ${formatTourDateTime(house.tourDateTime!)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Manrope',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: PerchColors.terracottaDeep,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (specs.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Wrap(spacing: 7, runSpacing: 7, children: specs),

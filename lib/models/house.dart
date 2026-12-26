@@ -189,6 +189,8 @@ class House {
     this.status = HouseStatus.saved,
     this.photos = const [],
     this.checklist = const HouseChecklist(),
+    this.tourDateTime,
+    this.tourReminderMinutesBefore,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -214,6 +216,8 @@ class House {
   /// absolute file path in app storage or `asset:assets/...` for the sample.
   final List<String> photos;
   final HouseChecklist checklist;
+  final DateTime? tourDateTime;
+  final int? tourReminderMinutesBefore;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -265,6 +269,8 @@ class House {
     HouseStatus? status,
     List<String>? photos,
     HouseChecklist? checklist,
+    Object? tourDateTime = _unset,
+    Object? tourReminderMinutesBefore = _unset,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -287,6 +293,12 @@ class House {
       status: status ?? this.status,
       photos: photos ?? this.photos,
       checklist: checklist ?? this.checklist,
+      tourDateTime: identical(tourDateTime, _unset)
+          ? this.tourDateTime
+          : tourDateTime as DateTime?,
+      tourReminderMinutesBefore: identical(tourReminderMinutesBefore, _unset)
+          ? this.tourReminderMinutesBefore
+          : tourReminderMinutesBefore as int?,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -312,6 +324,8 @@ class House {
       'status': status.name,
       'photos': photos,
       'checklist': checklist.toJson(),
+      'tourDateTime': tourDateTime?.toIso8601String(),
+      'tourReminderMinutesBefore': tourReminderMinutesBefore,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -335,6 +349,10 @@ class House {
         ? HouseChecklist.fromJson(Map<String, dynamic>.from(rawChecklist))
         : const HouseChecklist();
 
+    final rawTour = json['tourDateTime'];
+    final tourDateTime = rawTour is String ? DateTime.tryParse(rawTour) : null;
+    final tourReminder = _intOrNull(json['tourReminderMinutesBefore']);
+
     return House(
       id: _string(json['id']),
       title: _string(json['title']),
@@ -357,6 +375,10 @@ class House {
       ),
       photos: photos,
       checklist: checklist,
+      tourDateTime: tourDateTime,
+      tourReminderMinutesBefore: tourReminder != null && tourReminder >= 0
+          ? tourReminder
+          : null,
       createdAt: created,
       updatedAt: updated,
     );
