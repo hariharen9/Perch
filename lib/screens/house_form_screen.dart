@@ -62,9 +62,18 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   late final TextEditingController _notesController;
+  late final TextEditingController _carpetController;
+  late final TextEditingController _superBuiltUpController;
+  late final TextEditingController _maintenanceController;
 
   late String _currency;
   late HouseStatus _status;
+  late String _vastu;
+  bool? _waterSupply;
+  bool? _powerBackup;
+  bool? _coveredParking;
+  bool? _lift;
+  bool? _gatedSociety;
 
   /// Ordered gallery: existing stored paths plus newly picked local paths.
   final List<String> _photos = <String>[];
@@ -94,6 +103,9 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
     _phoneController,
     _emailController,
     _notesController,
+    _carpetController,
+    _superBuiltUpController,
+    _maintenanceController,
   ];
 
   @override
@@ -144,6 +156,31 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
       text: existing?.contactEmail ?? '',
     );
     _notesController = TextEditingController(text: existing?.notes ?? '');
+    final checklist = existing?.checklist ?? const HouseChecklist();
+    _carpetController = TextEditingController(
+      text: checklist.carpetAreaSqft != null
+          ? groupDigits(checklist.carpetAreaSqft.toString())
+          : '',
+    );
+    _superBuiltUpController = TextEditingController(
+      text: checklist.superBuiltUpAreaSqft != null
+          ? groupDigits(checklist.superBuiltUpAreaSqft.toString())
+          : '',
+    );
+    _maintenanceController = TextEditingController(
+      text: checklist.monthlyMaintenance != null
+          ? groupDigits(
+              checklist.monthlyMaintenance.toString(),
+              indian: _currency == '₹',
+            )
+          : '',
+    );
+    _vastu = checklist.vastu;
+    _waterSupply = checklist.waterSupply;
+    _powerBackup = checklist.powerBackup;
+    _coveredParking = checklist.coveredParking;
+    _lift = checklist.lift;
+    _gatedSociety = checklist.gatedSociety;
 
     _status = existing?.status ?? HouseStatus.saved;
     _photos.addAll(existing?.photos ?? const <String>[]);
@@ -439,12 +476,20 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
     return value != null && value > 0 ? value : null;
   }
 
-  int? _parseArea() {
-    final digits = _areaController.text.replaceAll(RegExp(r'[^0-9]'), '');
+  int? _parseDigits(TextEditingController controller) {
+    final digits = controller.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) return null;
     final value = int.tryParse(digits);
     return value != null && value > 0 ? value : null;
   }
+
+  bool? _cycleTriState(bool? current) {
+    if (current == null) return true;
+    if (current == true) return false;
+    return null;
+  }
+
+  int? _parseArea() => _parseDigits(_areaController);
 
   // ---------------------------------------------------------------------------
   // Save & leave
@@ -536,6 +581,17 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
       notes: _notesController.text.trim(),
       status: _status,
       photos: const <String>[],
+      checklist: HouseChecklist(
+        vastu: _vastu,
+        waterSupply: _waterSupply,
+        powerBackup: _powerBackup,
+        coveredParking: _coveredParking,
+        lift: _lift,
+        gatedSociety: _gatedSociety,
+        carpetAreaSqft: _parseDigits(_carpetController),
+        superBuiltUpAreaSqft: _parseDigits(_superBuiltUpController),
+        monthlyMaintenance: _parseDigits(_maintenanceController),
+      ),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );
@@ -946,6 +1002,211 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  _FormSection(
+                    title: 'Property checklist',
+                    icon: Icons.fact_check_outlined,
+                    subtitle: 'Tap essentials to cycle: Not set → Yes → No.',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _TriStateChip(
+                              label: '24×7 water',
+                              icon: Icons.water_drop_outlined,
+                              value: _waterSupply,
+                              onTap: () {
+                                PerchHaptics.selectionClick();
+                                setState(() {
+                                  _waterSupply = _cycleTriState(_waterSupply);
+                                  _dirty = true;
+                                });
+                              },
+                            ),
+                            _TriStateChip(
+                              label: 'Power backup',
+                              icon: Icons.bolt_outlined,
+                              value: _powerBackup,
+                              onTap: () {
+                                PerchHaptics.selectionClick();
+                                setState(() {
+                                  _powerBackup = _cycleTriState(_powerBackup);
+                                  _dirty = true;
+                                });
+                              },
+                            ),
+                            _TriStateChip(
+                              label: 'Covered parking',
+                              icon: Icons.local_parking_rounded,
+                              value: _coveredParking,
+                              onTap: () {
+                                PerchHaptics.selectionClick();
+                                setState(() {
+                                  _coveredParking = _cycleTriState(
+                                    _coveredParking,
+                                  );
+                                  _dirty = true;
+                                });
+                              },
+                            ),
+                            _TriStateChip(
+                              label: 'Lift',
+                              icon: Icons.elevator_outlined,
+                              value: _lift,
+                              onTap: () {
+                                PerchHaptics.selectionClick();
+                                setState(() {
+                                  _lift = _cycleTriState(_lift);
+                                  _dirty = true;
+                                });
+                              },
+                            ),
+                            _TriStateChip(
+                              label: 'Gated society',
+                              icon: Icons.security_outlined,
+                              value: _gatedSociety,
+                              onTap: () {
+                                PerchHaptics.selectionClick();
+                                setState(() {
+                                  _gatedSociety = _cycleTriState(_gatedSociety);
+                                  _dirty = true;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Vastu facing',
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: PerchColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          children: [
+                            for (final dir in kVastuDirections)
+                              _VastuChip(
+                                label: dir,
+                                selected: _vastu == dir,
+                                onTap: () {
+                                  PerchHaptics.selectionClick();
+                                  setState(() {
+                                    _vastu = _vastu == dir ? '' : dir;
+                                    _dirty = true;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                key: const ValueKey<String>(
+                                  'field_carpet_area',
+                                ),
+                                controller: _carpetController,
+                                keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.next,
+                                style: _inputStyle,
+                                inputFormatters: const <TextInputFormatter>[
+                                  GroupedNumberInputFormatter(maxDigits: 7),
+                                ],
+                                decoration: const InputDecoration(
+                                  labelText: 'Carpet (sq ft)',
+                                  hintText: '1,380',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFormField(
+                                key: const ValueKey<String>('field_sbu_area'),
+                                controller: _superBuiltUpController,
+                                keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.next,
+                                style: _inputStyle,
+                                inputFormatters: const <TextInputFormatter>[
+                                  GroupedNumberInputFormatter(maxDigits: 7),
+                                ],
+                                decoration: const InputDecoration(
+                                  labelText: 'Super built-up',
+                                  hintText: '1,720',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _carpetController,
+                          builder: (context, _, _) {
+                            return ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _superBuiltUpController,
+                              builder: (context, _, _) {
+                                final ratio = HouseChecklist(
+                                  carpetAreaSqft: _parseDigits(
+                                    _carpetController,
+                                  ),
+                                  superBuiltUpAreaSqft: _parseDigits(
+                                    _superBuiltUpController,
+                                  ),
+                                ).carpetRatioPercent;
+                                if (ratio == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    '$ratio% carpet efficiency',
+                                    style: const TextStyle(
+                                      fontFamily: 'Manrope',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: PerchColors.pine,
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const ValueKey<String>('field_maintenance'),
+                          controller: _maintenanceController,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                          style: _inputStyle,
+                          inputFormatters: <TextInputFormatter>[
+                            GroupedNumberInputFormatter(
+                              maxDigits: 8,
+                              indian: _currency == '₹',
+                            ),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Monthly maintenance',
+                            hintText: _currency == '₹' ? '4,500' : '250',
+                            prefixIcon: const Icon(
+                              Icons.receipt_long_outlined,
+                              size: 20,
+                            ),
+                            suffixText: '/mo',
+                          ),
                         ),
                       ],
                     ),
@@ -1826,6 +2087,124 @@ class _SourceOption extends StatelessWidget {
                 color: PerchColors.faint,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TriStateChip extends StatelessWidget {
+  const _TriStateChip({
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = switch (value) {
+      true => PerchColors.pineSoft,
+      false => PerchColors.dangerSoft,
+      null => PerchColors.surface,
+    };
+    final fg = switch (value) {
+      true => PerchColors.pine,
+      false => PerchColors.danger,
+      null => PerchColors.ink,
+    };
+    final border = switch (value) {
+      true => PerchColors.pine.withValues(alpha: 0.35),
+      false => PerchColors.danger.withValues(alpha: 0.35),
+      null => PerchColors.line,
+    };
+    final stateIcon = switch (value) {
+      true => Icons.check_rounded,
+      false => Icons.close_rounded,
+      null => icon,
+    };
+    final stateWord = switch (value) {
+      true => 'Yes',
+      false => 'No',
+      null => 'Not set',
+    };
+
+    return Semantics(
+      button: true,
+      label: '$label: $stateWord. Tap to change.',
+      child: Material(
+        color: bg,
+        shape: StadiumBorder(side: BorderSide(color: border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(stateIcon, size: 15, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VastuChip extends StatelessWidget {
+  const _VastuChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? PerchColors.pine : PerchColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(11),
+        side: BorderSide(
+          color: selected ? PerchColors.pine : PerchColors.line,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: selected ? const Color(0xFFFFFBF4) : PerchColors.ink,
+            ),
           ),
         ),
       ),

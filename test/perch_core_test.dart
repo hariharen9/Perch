@@ -141,6 +141,46 @@ void main() {
       final ids = List<String>.generate(200, (_) => House.newId()).toSet();
       expect(ids.length, 200);
     });
+
+    test('HouseChecklist round-trips and computes counts and efficiency', () {
+      const empty = HouseChecklist();
+      expect(empty.hasAny, isFalse);
+      expect(empty.yesCount, 0);
+      expect(empty.answeredCount, 0);
+      expect(empty.carpetRatioPercent, isNull);
+
+      const checklist = HouseChecklist(
+        vastu: 'East',
+        waterSupply: true,
+        powerBackup: true,
+        coveredParking: true,
+        lift: false,
+        gatedSociety: null,
+        carpetAreaSqft: 1380,
+        superBuiltUpAreaSqft: 1720,
+        monthlyMaintenance: 4500,
+      );
+      expect(checklist.hasAny, isTrue);
+      expect(checklist.yesCount, 3);
+      expect(checklist.answeredCount, 4);
+      expect(checklist.carpetRatioPercent, 80);
+
+      final roundTrip = HouseChecklist.fromJson(
+        jsonDecode(jsonEncode(checklist.toJson())) as Map<String, dynamic>,
+      );
+      expect(roundTrip.toJson(), checklist.toJson());
+      expect(roundTrip.vastu, 'East');
+      expect(roundTrip.lift, isFalse);
+      expect(roundTrip.gatedSociety, isNull);
+
+      final cleared = checklist.copyWith(
+        waterSupply: null,
+        monthlyMaintenance: null,
+      );
+      expect(cleared.waterSupply, isNull);
+      expect(cleared.monthlyMaintenance, isNull);
+      expect(cleared.powerBackup, isTrue);
+    });
   });
 
   group('Formatters', () {

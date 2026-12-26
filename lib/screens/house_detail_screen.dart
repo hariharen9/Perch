@@ -476,6 +476,11 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                         const SizedBox(height: 14),
                         _SpecsCard(house: house),
                       ],
+                      const SizedBox(height: 24),
+                      _ChecklistCard(
+                        house: house,
+                        onEdit: () => _editHouse(house),
+                      ),
                       if (house.hasContact) ...[
                         const SizedBox(height: 24),
                         const _SectionTitle('Your contact'),
@@ -1025,6 +1030,346 @@ class _SectionTitle extends StatelessWidget {
         letterSpacing: -0.3,
         color: PerchColors.ink,
       ),
+    );
+  }
+}
+
+class _ChecklistCard extends StatelessWidget {
+  const _ChecklistCard({required this.house, required this.onEdit});
+
+  final House house;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = house.checklist;
+    if (!c.hasAny) {
+      return Material(
+        color: PerchColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: PerchColors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onEdit,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.fact_check_outlined,
+                  size: 20,
+                  color: PerchColors.pine,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Add property checklist',
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: PerchColors.ink,
+                        ),
+                      ),
+                      Text(
+                        'Vastu, water, power backup, parking, carpet area & maintenance',
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: PerchColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: PerchColors.faint,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final chips = <Widget>[
+      if (c.vastu.trim().isNotEmpty)
+        _ChecklistChip(
+          label: '${c.vastu.trim()} facing',
+          icon: Icons.explore_outlined,
+          state: null,
+        ),
+      if (c.waterSupply != null)
+        _ChecklistChip(
+          label: '24×7 water',
+          icon: Icons.water_drop_outlined,
+          state: c.waterSupply,
+        ),
+      if (c.powerBackup != null)
+        _ChecklistChip(
+          label: 'Power backup',
+          icon: Icons.bolt_outlined,
+          state: c.powerBackup,
+        ),
+      if (c.coveredParking != null)
+        _ChecklistChip(
+          label: 'Covered parking',
+          icon: Icons.local_parking_rounded,
+          state: c.coveredParking,
+        ),
+      if (c.lift != null)
+        _ChecklistChip(
+          label: 'Lift',
+          icon: Icons.elevator_outlined,
+          state: c.lift,
+        ),
+      if (c.gatedSociety != null)
+        _ChecklistChip(
+          label: 'Gated society',
+          icon: Icons.security_outlined,
+          state: c.gatedSociety,
+        ),
+    ];
+
+    final ratio = c.carpetRatioPercent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const _SectionTitle('Property checklist'),
+            const Spacer(),
+            if (c.answeredCount > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: PerchColors.pineSoft,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  '${c.yesCount}/${c.answeredCount} yes',
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: PerchColors.pine,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: PerchColors.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: PerchColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (chips.isNotEmpty)
+                Wrap(spacing: 7, runSpacing: 7, children: chips),
+              if (c.hasAreas) ...[
+                if (chips.isNotEmpty) const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: PerchColors.cream,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          if (c.carpetAreaSqft != null)
+                            Expanded(
+                              child: _AreaStat(
+                                label: 'Carpet area',
+                                value: formatArea(c.carpetAreaSqft),
+                              ),
+                            ),
+                          if (c.superBuiltUpAreaSqft != null)
+                            Expanded(
+                              child: _AreaStat(
+                                label: 'Super built-up',
+                                value: formatArea(c.superBuiltUpAreaSqft),
+                                alignEnd: c.carpetAreaSqft != null,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (ratio != null) ...[
+                        const SizedBox(height: 9),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(100),
+                          child: LinearProgressIndicator(
+                            value: (ratio / 100).clamp(0.0, 1.0),
+                            minHeight: 6,
+                            backgroundColor: PerchColors.line,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              PerchColors.pine,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '$ratio% carpet efficiency',
+                          style: const TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: PerchColors.pine,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (c.monthlyMaintenance != null) ...[
+                if (chips.isNotEmpty || c.hasAreas) const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 16,
+                      color: PerchColors.muted,
+                    ),
+                    const SizedBox(width: 7),
+                    const Text(
+                      'Maintenance',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: PerchColors.muted,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${formatPrice(c.monthlyMaintenance, house.currency)}/mo',
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: PerchColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChecklistChip extends StatelessWidget {
+  const _ChecklistChip({
+    required this.label,
+    required this.icon,
+    required this.state,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool? state;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = switch (state) {
+      true => PerchColors.pineSoft,
+      false => PerchColors.dangerSoft,
+      null => PerchColors.terracottaSoft,
+    };
+    final fg = switch (state) {
+      true => PerchColors.pine,
+      false => PerchColors.danger,
+      null => PerchColors.terracottaDeep,
+    };
+    final glyph = switch (state) {
+      true => Icons.check_rounded,
+      false => Icons.close_rounded,
+      null => icon,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(glyph, size: 14, color: fg),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AreaStat extends StatelessWidget {
+  const _AreaStat({
+    required this.label,
+    required this.value,
+    this.alignEnd = false,
+  });
+
+  final String label;
+  final String value;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: PerchColors.muted,
+          ),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          value,
+          style: const TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: PerchColors.ink,
+          ),
+        ),
+      ],
     );
   }
 }

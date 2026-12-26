@@ -38,6 +38,17 @@ House buildSampleHouse({DateTime? now, String? currency}) {
       'asset:assets/sample-front.jpg',
       'asset:assets/sample-dining.jpg',
     ],
+    checklist: const HouseChecklist(
+      vastu: 'East',
+      waterSupply: true,
+      powerBackup: true,
+      coveredParking: true,
+      lift: false,
+      gatedSociety: true,
+      carpetAreaSqft: 1380,
+      superBuiltUpAreaSqft: 1720,
+      monthlyMaintenance: 4500,
+    ),
     createdAt: created,
     updatedAt: created,
   );

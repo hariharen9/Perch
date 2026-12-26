@@ -3,6 +3,170 @@ import 'dart:math';
 /// Where a home stands in the hunting journey.
 enum HouseStatus { saved, contacted, tourBooked, visited, offerMade, passed }
 
+/// Common Vastu facing directions used when evaluating Indian homes.
+const List<String> kVastuDirections = <String>[
+  'North',
+  'North-East',
+  'East',
+  'South-East',
+  'South',
+  'South-West',
+  'West',
+  'North-West',
+];
+
+/// India-first due-diligence checklist attached to each saved home.
+/// Booleans are tri-state: `null` means not checked yet, `true` means yes,
+/// and `false` means no.
+class HouseChecklist {
+  const HouseChecklist({
+    this.vastu = '',
+    this.waterSupply,
+    this.powerBackup,
+    this.coveredParking,
+    this.lift,
+    this.gatedSociety,
+    this.carpetAreaSqft,
+    this.superBuiltUpAreaSqft,
+    this.monthlyMaintenance,
+  });
+
+  final String vastu;
+  final bool? waterSupply;
+  final bool? powerBackup;
+  final bool? coveredParking;
+  final bool? lift;
+  final bool? gatedSociety;
+  final int? carpetAreaSqft;
+  final int? superBuiltUpAreaSqft;
+  final int? monthlyMaintenance;
+
+  bool get hasAmenities =>
+      waterSupply != null ||
+      powerBackup != null ||
+      coveredParking != null ||
+      lift != null ||
+      gatedSociety != null;
+
+  bool get hasAreas => carpetAreaSqft != null || superBuiltUpAreaSqft != null;
+
+  bool get hasAny =>
+      vastu.trim().isNotEmpty ||
+      hasAmenities ||
+      hasAreas ||
+      monthlyMaintenance != null;
+
+  int get yesCount {
+    var count = 0;
+    if (waterSupply == true) count++;
+    if (powerBackup == true) count++;
+    if (coveredParking == true) count++;
+    if (lift == true) count++;
+    if (gatedSociety == true) count++;
+    return count;
+  }
+
+  int get answeredCount {
+    var count = 0;
+    if (waterSupply != null) count++;
+    if (powerBackup != null) count++;
+    if (coveredParking != null) count++;
+    if (lift != null) count++;
+    if (gatedSociety != null) count++;
+    return count;
+  }
+
+  /// Percentage of super built-up area that is usable carpet area.
+  int? get carpetRatioPercent {
+    final carpet = carpetAreaSqft;
+    final sbu = superBuiltUpAreaSqft;
+    if (carpet == null || sbu == null || carpet <= 0 || sbu <= 0) return null;
+    if (carpet > sbu) return null;
+    return ((carpet / sbu) * 100).round();
+  }
+
+  static const Object _unset = Object();
+
+  HouseChecklist copyWith({
+    String? vastu,
+    Object? waterSupply = _unset,
+    Object? powerBackup = _unset,
+    Object? coveredParking = _unset,
+    Object? lift = _unset,
+    Object? gatedSociety = _unset,
+    Object? carpetAreaSqft = _unset,
+    Object? superBuiltUpAreaSqft = _unset,
+    Object? monthlyMaintenance = _unset,
+  }) {
+    return HouseChecklist(
+      vastu: vastu ?? this.vastu,
+      waterSupply: identical(waterSupply, _unset)
+          ? this.waterSupply
+          : waterSupply as bool?,
+      powerBackup: identical(powerBackup, _unset)
+          ? this.powerBackup
+          : powerBackup as bool?,
+      coveredParking: identical(coveredParking, _unset)
+          ? this.coveredParking
+          : coveredParking as bool?,
+      lift: identical(lift, _unset) ? this.lift : lift as bool?,
+      gatedSociety: identical(gatedSociety, _unset)
+          ? this.gatedSociety
+          : gatedSociety as bool?,
+      carpetAreaSqft: identical(carpetAreaSqft, _unset)
+          ? this.carpetAreaSqft
+          : carpetAreaSqft as int?,
+      superBuiltUpAreaSqft: identical(superBuiltUpAreaSqft, _unset)
+          ? this.superBuiltUpAreaSqft
+          : superBuiltUpAreaSqft as int?,
+      monthlyMaintenance: identical(monthlyMaintenance, _unset)
+          ? this.monthlyMaintenance
+          : monthlyMaintenance as int?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'vastu': vastu,
+    'waterSupply': waterSupply,
+    'powerBackup': powerBackup,
+    'coveredParking': coveredParking,
+    'lift': lift,
+    'gatedSociety': gatedSociety,
+    'carpetAreaSqft': carpetAreaSqft,
+    'superBuiltUpAreaSqft': superBuiltUpAreaSqft,
+    'monthlyMaintenance': monthlyMaintenance,
+  };
+
+  factory HouseChecklist.fromJson(Map<String, dynamic> json) {
+    bool? boolOrNull(Object? value) => value is bool ? value : null;
+    int? intOrNull(Object? value) {
+      if (value is int) return value > 0 ? value : null;
+      if (value is num) {
+        final v = value.toInt();
+        return v > 0 ? v : null;
+      }
+      if (value is String) {
+        final v = int.tryParse(value);
+        return v != null && v > 0 ? v : null;
+      }
+      return null;
+    }
+
+    final rawVastu = json['vastu'];
+    return HouseChecklist(
+      vastu: rawVastu is String ? rawVastu.trim() : '',
+      waterSupply: boolOrNull(json['waterSupply']),
+      powerBackup: boolOrNull(json['powerBackup']),
+      coveredParking: boolOrNull(json['coveredParking']),
+      lift: boolOrNull(json['lift']),
+      gatedSociety: boolOrNull(json['gatedSociety']),
+      carpetAreaSqft: intOrNull(json['carpetAreaSqft']),
+      superBuiltUpAreaSqft: intOrNull(json['superBuiltUpAreaSqft']),
+      monthlyMaintenance: intOrNull(json['monthlyMaintenance']),
+    );
+  }
+}
+
 /// The single source of truth in Perch is tiny on purpose: a list of homes
 /// stored as JSON on-device. Photos live as files next to that JSON.
 class House {
@@ -24,6 +188,7 @@ class House {
     this.notes = '',
     this.status = HouseStatus.saved,
     this.photos = const [],
+    this.checklist = const HouseChecklist(),
     required this.createdAt,
     required this.updatedAt,
   });
@@ -48,6 +213,7 @@ class House {
   /// Ordered gallery. The first entry is the cover. Entries are either an
   /// absolute file path in app storage or `asset:assets/...` for the sample.
   final List<String> photos;
+  final HouseChecklist checklist;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -98,6 +264,7 @@ class House {
     String? notes,
     HouseStatus? status,
     List<String>? photos,
+    HouseChecklist? checklist,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -119,6 +286,7 @@ class House {
       notes: notes ?? this.notes,
       status: status ?? this.status,
       photos: photos ?? this.photos,
+      checklist: checklist ?? this.checklist,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -143,6 +311,7 @@ class House {
       'notes': notes,
       'status': status.name,
       'photos': photos,
+      'checklist': checklist.toJson(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -160,6 +329,11 @@ class House {
               .where((p) => p.trim().isNotEmpty)
               .toList()
         : const <String>[];
+
+    final rawChecklist = json['checklist'];
+    final checklist = rawChecklist is Map
+        ? HouseChecklist.fromJson(Map<String, dynamic>.from(rawChecklist))
+        : const HouseChecklist();
 
     return House(
       id: _string(json['id']),
@@ -182,6 +356,7 @@ class House {
         orElse: () => HouseStatus.saved,
       ),
       photos: photos,
+      checklist: checklist,
       createdAt: created,
       updatedAt: updated,
     );
