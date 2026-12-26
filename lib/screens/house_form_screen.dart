@@ -8,12 +8,14 @@ import '../data/house_store.dart';
 import '../data/perch_settings.dart';
 import '../models/house.dart';
 import '../services/reminder_service.dart';
+import '../services/share_capture_service.dart';
 import '../theme/perch_theme.dart';
 import '../theme/status_style.dart';
 import '../utils/formatters.dart';
 import '../utils/haptics.dart';
 import '../utils/input_formatters.dart';
 import '../utils/links.dart';
+import '../utils/share_listing_parser.dart';
 import '../widgets/house_photo.dart';
 import '../widgets/perch_snack_bar.dart';
 import '../widgets/dialogs.dart';
@@ -38,9 +40,12 @@ TextStyle _inputStyle(BuildContext context) => TextStyle(
 );
 
 class HouseFormScreen extends StatefulWidget {
-  const HouseFormScreen({super.key, this.house});
+  const HouseFormScreen({super.key, this.house, this.prefill});
 
   final House? house;
+
+  /// Optional draft extracted from an Android share intent.
+  final HousePrefill? prefill;
 
   @override
   State<HouseFormScreen> createState() => _HouseFormScreenState();
@@ -89,6 +94,8 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
   bool _allowPop = false;
   bool _showIdentityError = false;
   bool _discardDialogOpen = false;
+  bool _enrichingShare = false;
+  HousePrefill? _activePrefill;
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
   bool get _isEditing => widget.house != null;
@@ -116,51 +123,62 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
   void initState() {
     super.initState();
     final existing = widget.house;
+    final prefill = existing == null ? widget.prefill : null;
+    _activePrefill = prefill;
     final preferredCurrency = SettingsScope.read(context).currency;
-    _currency =
-        existing != null && kSupportedCurrencies.contains(existing.currency)
-        ? existing.currency
+    final rawCurrency = existing?.currency ?? prefill?.currency;
+    _currency = rawCurrency != null && kSupportedCurrencies.contains(rawCurrency)
+        ? rawCurrency
         : preferredCurrency;
 
-    _titleController = TextEditingController(text: existing?.title ?? '');
-    _addressController = TextEditingController(text: existing?.address ?? '');
+    final startPrice = existing?.price ?? prefill?.price;
+    final startBeds = existing?.beds ?? prefill?.beds;
+    final startBaths = existing?.baths ?? prefill?.baths;
+    final startArea = existing?.areaSqft ?? prefill?.areaSqft;
+    final checklist =
+        existing?.checklist ?? prefill?.checklist ?? const HouseChecklist();
+
+    _titleController = TextEditingController(
+      text: existing?.title ?? prefill?.title ?? '',
+    );
+    _addressController = TextEditingController(
+      text: existing?.address ?? prefill?.address ?? '',
+    );
     _priceController = TextEditingController(
-      text: existing?.price != null
-          ? groupDigits(
-              existing!.price.toString(),
-              indian: _currency == '₹',
-            )
+      text: startPrice != null
+          ? groupDigits(startPrice.toString(), indian: _currency == '₹')
           : '',
     );
     _bedsController = TextEditingController(
-      text: existing?.beds != null ? formatSpecNumber(existing!.beds!) : '',
+      text: startBeds != null ? formatSpecNumber(startBeds) : '',
     );
     _bathsController = TextEditingController(
-      text: existing?.baths != null ? formatSpecNumber(existing!.baths!) : '',
+      text: startBaths != null ? formatSpecNumber(startBaths) : '',
     );
     _areaController = TextEditingController(
-      text: existing?.areaSqft != null
-          ? groupDigits(existing!.areaSqft.toString())
-          : '',
+      text: startArea != null ? groupDigits(startArea.toString()) : '',
     );
     _listingController = TextEditingController(
-      text: existing?.listingUrl ?? '',
+      text: existing?.listingUrl ?? prefill?.listingUrl ?? '',
     );
-    _mapsController = TextEditingController(text: existing?.mapsUrl ?? '');
+    _mapsController = TextEditingController(
+      text: existing?.mapsUrl ?? prefill?.mapsUrl ?? '',
+    );
     _contactNameController = TextEditingController(
-      text: existing?.contactName ?? '',
+      text: existing?.contactName ?? prefill?.contactName ?? '',
     );
     _contactRoleController = TextEditingController(
       text: existing?.contactRole ?? '',
     );
     _phoneController = TextEditingController(
-      text: existing?.contactPhone ?? '',
+      text: existing?.contactPhone ?? prefill?.contactPhone ?? '',
     );
     _emailController = TextEditingController(
-      text: existing?.contactEmail ?? '',
+      text: existing?.contactEmail ?? prefill?.contactEmail ?? '',
     );
-    _notesController = TextEditingController(text: existing?.notes ?? '');
-    final checklist = existing?.checklist ?? const HouseChecklist();
+    _notesController = TextEditingController(
+      text: existing?.notes ?? prefill?.notes ?? '',
+    );
     _carpetController = TextEditingController(
       text: checklist.carpetAreaSqft != null
           ? groupDigits(checklist.carpetAreaSqft.toString())
@@ -189,14 +207,88 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
     _tourReminderMinutes = existing?.tourReminderMinutesBefore;
 
     _status = existing?.status ?? HouseStatus.saved;
-    _photos.addAll(existing?.photos ?? const <String>[]);
+    if (existing != null) {
+      _photos.addAll(existing.photos);
+    } else if (prefill != null && prefill.photoPaths.isNotEmpty) {
+      for (final path in prefill.photoPaths.take(_kMaxPhotos)) {
+        _photos.add(path);
+        _pendingPhotos.add(path);
+      }
+      _dirty = true;
+    }
+    if (prefill != null && prefill.extractedFields.isNotEmpty) {
+      _dirty = true;
+    }
 
     for (final controller in _controllers) {
       controller.addListener(_onFieldChanged);
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _recoverLostPhotos();
+      if (!mounted) return;
+      _recoverLostPhotos();
+      if (prefill != null && prefill.listingUrl.trim().isNotEmpty) {
+        _enrichSharedListing(prefill);
+      }
+    });
+  }
+
+  Future<void> _enrichSharedListing(HousePrefill initial) async {
+    if (!mounted) return;
+    setState(() => _enrichingShare = true);
+    final enriched = await ShareCaptureService.enrichFromUrl(initial);
+    if (!mounted) return;
+
+    void fillIfEmpty(TextEditingController c, String value) {
+      if (c.text.trim().isEmpty && value.trim().isNotEmpty) {
+        c.text = value.trim();
+      }
+    }
+
+    setState(() {
+      _enrichingShare = false;
+      _activePrefill = enriched;
+      fillIfEmpty(_titleController, enriched.title);
+      fillIfEmpty(_addressController, enriched.address);
+      if (_priceController.text.trim().isEmpty && enriched.price != null) {
+        if (enriched.currency != null &&
+            kSupportedCurrencies.contains(enriched.currency)) {
+          _currency = enriched.currency!;
+        }
+        _priceController.text = groupDigits(
+          enriched.price.toString(),
+          indian: _currency == '₹',
+        );
+      }
+      if (_bedsController.text.trim().isEmpty && enriched.beds != null) {
+        _bedsController.text = formatSpecNumber(enriched.beds!);
+      }
+      if (_bathsController.text.trim().isEmpty && enriched.baths != null) {
+        _bathsController.text = formatSpecNumber(enriched.baths!);
+      }
+      if (_areaController.text.trim().isEmpty && enriched.areaSqft != null) {
+        _areaController.text = groupDigits(enriched.areaSqft.toString());
+      }
+      fillIfEmpty(_contactNameController, enriched.contactName);
+      fillIfEmpty(_phoneController, enriched.contactPhone);
+      fillIfEmpty(_emailController, enriched.contactEmail);
+      if (_vastu.isEmpty && enriched.checklist.vastu.isNotEmpty) {
+        _vastu = enriched.checklist.vastu;
+      }
+      _waterSupply ??= enriched.checklist.waterSupply;
+      _powerBackup ??= enriched.checklist.powerBackup;
+      _coveredParking ??= enriched.checklist.coveredParking;
+      _lift ??= enriched.checklist.lift;
+      _gatedSociety ??= enriched.checklist.gatedSociety;
+
+      for (final path in enriched.photoPaths) {
+        if (_photos.length >= _kMaxPhotos) break;
+        if (!_photos.contains(path)) {
+          _photos.add(path);
+          _pendingPhotos.add(path);
+        }
+      }
+      if (enriched.extractedFields.isNotEmpty) _dirty = true;
     });
   }
 
@@ -726,6 +818,13 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 26),
+                  if (_activePrefill != null) ...[
+                    _SmartCaptureBanner(
+                      prefill: _activePrefill!,
+                      enriching: _enrichingShare,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   _FormSection(
                     title: 'Photos',
                     icon: Icons.photo_camera_outlined,
@@ -2266,6 +2365,84 @@ class _TriStateChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SmartCaptureBanner extends StatelessWidget {
+  const _SmartCaptureBanner({required this.prefill, required this.enriching});
+
+  final HousePrefill prefill;
+  final bool enriching;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final fields = prefill.extractedFields;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.pineSoft,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.pine.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: p.surface,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: enriching
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: p.pine,
+                    ),
+                  )
+                : Icon(Icons.auto_awesome_rounded, size: 17, color: p.pine),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  enriching
+                      ? 'Fetching details from ${prefill.sourceLabel}…'
+                      : 'Captured from ${prefill.sourceLabel}',
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.pine,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  fields.isEmpty
+                      ? 'Review and fill in any missing details below.'
+                      : 'Auto-filled: ${fields.join(' · ')}. Review before saving.',
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    height: 1.35,
+                    color: p.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

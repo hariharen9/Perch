@@ -14,6 +14,7 @@ import 'package:perch/screens/compare_screen.dart';
 import 'package:perch/utils/formatters.dart';
 import 'package:perch/utils/input_formatters.dart';
 import 'package:perch/utils/links.dart';
+import 'package:perch/utils/share_listing_parser.dart';
 
 import 'support/fakes.dart';
 
@@ -963,6 +964,104 @@ void main() {
       final parsed = BackupService.parseBytes(Uint8List.fromList(bytes));
       expect(parsed.houses.single.id, 'legacy1');
       expect(parsed.photoCount, 0);
+    });
+  });
+
+  group('ShareListingParser', () {
+    test('extracts Indian listing details from WhatsApp / portal text', () {
+      final parsed = ShareListingParser.parseShared(
+        subject: '3 BHK Apartment in Indiranagar, Bengaluru | 99acres',
+        text:
+            'Check out this property on 99acres: 3 BHK Flat, 2 bath, '
+            'carpet area 1,380 sq ft, super built-up 1,720 sq ft for ₹1.25 Cr. '
+            'East facing, power backup, lift, covered parking, gated society, '
+            '24x7 water. Maintenance ₹4,500. Contact: Ananya Iyer +91 98450 12345 '
+            'ananya@example.com https://www.99acres.com/3-bhk-flat-in-indiranagar-12345',
+      );
+      expect(parsed.sourceLabel, '99acres');
+      expect(parsed.title, '3 BHK Apartment in Indiranagar, Bengaluru');
+      expect(parsed.price, 12500000);
+      expect(parsed.currency, '₹');
+      expect(parsed.beds, 3);
+      expect(parsed.baths, 2);
+      expect(parsed.checklist.carpetAreaSqft, 1380);
+      expect(parsed.checklist.superBuiltUpAreaSqft, 1720);
+      expect(parsed.checklist.monthlyMaintenance, 4500);
+      expect(parsed.checklist.vastu, 'East');
+      expect(parsed.checklist.waterSupply, isTrue);
+      expect(parsed.checklist.powerBackup, isTrue);
+      expect(parsed.checklist.coveredParking, isTrue);
+      expect(parsed.checklist.lift, isTrue);
+      expect(parsed.checklist.gatedSociety, isTrue);
+      expect(parsed.contactName, 'Ananya Iyer');
+      expect(parsed.contactPhone, '+91 98450 12345');
+      expect(parsed.contactEmail, 'ananya@example.com');
+      expect(parsed.listingUrl, 'https://www.99acres.com/3-bhk-flat-in-indiranagar-12345');
+      expect(parsed.mapsUrl, isEmpty);
+    });
+
+    test('parses lakhs, Google Maps links and URL slugs', () {
+      final lacParsed = ShareListingParser.parseShared(
+        text: '2.5 BHK in Koramangala for Rs. 85.5 L https://housing.com/in/buy/2-5-bhk-flat-in-koramangala-bengaluru-987654',
+      );
+      expect(lacParsed.sourceLabel, 'Housing.com');
+      expect(lacParsed.price, 8550000);
+      expect(lacParsed.beds, 2.5);
+      expect(lacParsed.address, 'Koramangala');
+
+      final mapsParsed = ShareListingParser.parseShared(
+        text: 'https://www.google.com/maps/place/Indiranagar,+Bengaluru/@12.97,77.64,15z',
+      );
+      expect(mapsParsed.sourceLabel, 'Google Maps');
+      expect(mapsParsed.mapsUrl, contains('google.com/maps'));
+      expect(mapsParsed.listingUrl, isEmpty);
+      expect(mapsParsed.address, 'Indiranagar, Bengaluru');
+    });
+
+    test('extracts OpenGraph and JSON-LD metadata from HTML', () {
+      const html = '''
+      <html>
+        <head>
+          <meta property="og:title" content="Sunny 3 BHK Villa in Whitefield | Magicbricks" />
+          <meta property="og:description" content="Spacious 3 BHK, 1,950 sq ft for ₹1.6 Cr" />
+          <meta property="og:image" content="/images/cover.jpg" />
+          <script type="application/ld+json">
+            {
+              "@type": "Residence",
+              "name": "Palm Courtyard Villa",
+              "numberOfBedrooms": 3,
+              "numberOfBathroomsTotal": 3,
+              "floorSize": {"value": 1950},
+              "address": {
+                "streetAddress": "14 Palm Road",
+                "addressLocality": "Whitefield",
+                "addressRegion": "Bengaluru"
+              },
+              "offers": {"price": 16000000, "priceCurrency": "INR"},
+              "image": ["https://cdn.example.com/1.jpg"]
+            }
+          </script>
+        </head>
+      </html>
+      ''';
+      final parsed = ShareListingParser.parseHtml(
+        html,
+        pageUrl: 'https://www.magicbricks.com/listing/123',
+      );
+      expect(parsed.sourceLabel, 'Magicbricks');
+      expect(parsed.price, 16000000);
+      expect(parsed.currency, '₹');
+      expect(parsed.beds, 3);
+      expect(parsed.baths, 3);
+      expect(parsed.areaSqft, 1950);
+      expect(parsed.address, contains('Whitefield'));
+      expect(
+        parsed.imageUrls,
+        containsAll(<String>[
+          'https://www.magicbricks.com/images/cover.jpg',
+          'https://cdn.example.com/1.jpg',
+        ]),
+      );
     });
   });
 }
