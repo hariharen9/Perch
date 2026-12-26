@@ -111,11 +111,15 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isPast = !_selectedDateTime.isAfter(DateTime.now());
     return Container(
-      decoration: const BoxDecoration(
-        color: PerchColors.cream,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: p.cream,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: p.isDark
+            ? Border(top: BorderSide(color: p.line))
+            : null,
       ),
       child: SafeArea(
         top: false,
@@ -130,7 +134,7 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: PerchColors.lineStrong,
+                    color: p.lineStrong,
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -142,7 +146,7 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Schedule visit',
                           style: TextStyle(
                             fontFamily: 'Fraunces',
@@ -150,7 +154,7 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                             fontWeight: FontWeight.w600,
                             height: 1.1,
                             letterSpacing: -0.4,
-                            color: PerchColors.ink,
+                            color: p.ink,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -158,11 +162,11 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                           widget.houseTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Manrope',
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: PerchColors.muted,
+                            color: p.muted,
                           ),
                         ),
                       ],
@@ -173,7 +177,8 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                     tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded, size: 22),
                     style: IconButton.styleFrom(
-                      backgroundColor: PerchColors.creamDeep,
+                      backgroundColor: p.creamDeep,
+                      foregroundColor: p.ink,
                       fixedSize: const Size(38, 38),
                       minimumSize: const Size(38, 38),
                       maximumSize: const Size(38, 38),
@@ -209,15 +214,14 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                 ],
               ),
               const SizedBox(height: 10),
-              Container(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: isPast
-                      ? PerchColors.terracottaSoft
-                      : PerchColors.pineSoft,
+                  color: isPast ? p.terracottaSoft : p.pineSoft,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -227,9 +231,7 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                           ? Icons.history_rounded
                           : Icons.event_available_rounded,
                       size: 16,
-                      color: isPast
-                          ? PerchColors.terracottaDeep
-                          : PerchColors.pine,
+                      color: isPast ? p.terracottaDeep : p.pine,
                     ),
                     const SizedBox(width: 7),
                     Expanded(
@@ -239,9 +241,7 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                           fontFamily: 'Manrope',
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: isPast
-                              ? PerchColors.terracottaDeep
-                              : PerchColors.pine,
+                          color: isPast ? p.terracottaDeep : p.pine,
                         ),
                       ),
                     ),
@@ -249,13 +249,13 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Reminder notification',
                 style: TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: PerchColors.muted,
+                  color: p.muted,
                 ),
               ),
               const SizedBox(height: 8),
@@ -294,9 +294,9 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: PerchColors.danger,
+                        foregroundColor: p.danger,
                         side: BorderSide(
-                          color: PerchColors.danger.withValues(alpha: 0.35),
+                          color: p.danger.withValues(alpha: 0.35),
                         ),
                         minimumSize: const Size(0, 52),
                         padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -313,7 +313,10 @@ class _TourScheduleSheetState extends State<_TourScheduleSheet> {
                           reminderMinutesBefore: _reminderMinutes,
                         ),
                       ),
-                      icon: const Icon(Icons.notifications_active_outlined, size: 19),
+                      icon: const Icon(
+                        Icons.notifications_active_outlined,
+                        size: 19,
+                      ),
                       label: const Text('Save visit'),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
@@ -345,11 +348,12 @@ class _PickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Material(
-      color: PerchColors.surface,
+      color: p.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(15),
-        side: const BorderSide(color: PerchColors.line),
+        side: BorderSide(color: p.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -358,7 +362,7 @@ class _PickerTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: PerchColors.pine),
+              Icon(icon, size: 18, color: p.pine),
               const SizedBox(width: 9),
               Expanded(
                 child: Column(
@@ -366,11 +370,11 @@ class _PickerTile extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        color: PerchColors.muted,
+                        color: p.muted,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -378,11 +382,11 @@ class _PickerTile extends StatelessWidget {
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: PerchColors.ink,
+                        color: p.ink,
                       ),
                     ),
                   ],
@@ -409,12 +413,11 @@ class _LeadChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Material(
-      color: selected ? PerchColors.pine : PerchColors.surface,
+      color: selected ? p.primaryFill : p.surface,
       shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? PerchColors.pine : PerchColors.line,
-        ),
+        side: BorderSide(color: selected ? p.primaryFill : p.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -427,7 +430,7 @@ class _LeadChip extends StatelessWidget {
               fontFamily: 'Manrope',
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: selected ? const Color(0xFFFFFBF4) : PerchColors.ink,
+              color: selected ? p.primaryText : p.ink,
             ),
           ),
         ),

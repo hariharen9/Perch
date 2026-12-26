@@ -28,11 +28,20 @@ class _PerchAppState extends State<PerchApp> {
       controller: _settings,
       child: HouseStoreScope(
         store: widget.store,
-        child: MaterialApp(
-          title: 'Perch',
-          debugShowCheckedModeBanner: false,
-          theme: buildPerchTheme(),
-          home: const SplashScreen(),
+        child: ListenableBuilder(
+          listenable: _settings,
+          builder: (context, _) {
+            return MaterialApp(
+              title: 'Perch',
+              debugShowCheckedModeBanner: false,
+              theme: buildPerchTheme(brightness: Brightness.light),
+              darkTheme: buildPerchTheme(brightness: Brightness.dark),
+              themeMode: _settings.themeMode,
+              themeAnimationDuration: const Duration(milliseconds: 300),
+              themeAnimationCurve: Curves.easeInOutCubic,
+              home: const SplashScreen(),
+            );
+          },
         ),
       ),
     );

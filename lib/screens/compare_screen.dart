@@ -8,6 +8,7 @@ import '../theme/status_style.dart';
 import '../utils/formatters.dart';
 import '../utils/haptics.dart';
 import '../widgets/house_photo.dart';
+import '../widgets/motion.dart';
 import '../widgets/status_pill.dart';
 import 'house_detail_screen.dart';
 
@@ -86,7 +87,7 @@ class _CompareScreenState extends State<CompareScreen> {
 
   void _openDetail(House house) {
     Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(
+      PerchPageRoute<String>(
         builder: (_) => HouseDetailScreen(houseId: house.id),
       ),
     );
@@ -150,12 +151,13 @@ class _CompareScreenState extends State<CompareScreen> {
       lowerIsBetter: false,
     );
 
+    final p = context.palette;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: kDarkSystemBars,
+      value: p.systemBars,
       child: Scaffold(
-        backgroundColor: PerchColors.cream,
+        backgroundColor: p.cream,
         appBar: AppBar(
-          backgroundColor: PerchColors.cream,
+          backgroundColor: p.cream,
           title: const Text('Compare homes'),
           actions: [
             if (all.length >= 2)
@@ -176,29 +178,29 @@ class _CompareScreenState extends State<CompareScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.compare_arrows_rounded,
                         size: 46,
-                        color: PerchColors.muted,
+                        color: p.muted,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Pick at least 2 homes',
                         style: TextStyle(
                           fontFamily: 'Fraunces',
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
-                          color: PerchColors.ink,
+                          color: p.ink,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Save two or more homes to compare price, ₹/sq ft, checklist and specs side by side.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Manrope',
                           fontSize: 13.5,
-                          color: PerchColors.muted,
+                          color: p.muted,
                         ),
                       ),
                       if (all.length >= 2) ...[
@@ -213,207 +215,229 @@ class _CompareScreenState extends State<CompareScreen> {
                 ),
               )
             : ListView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < selected.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: _HeaderHomeCard(
-                            house: selected[i],
-                            onTap: () => _openDetail(selected[i]),
-                            onRemove: selected.length > 2
-                                ? () {
-                                    PerchHaptics.selectionClick();
-                                    setState(
-                                      () => _selectedIds.remove(selected[i].id),
-                                    );
-                                  }
-                                : null,
+                  FadeSlideIn(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < selected.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          Expanded(
+                            child: _HeaderHomeCard(
+                              house: selected[i],
+                              onTap: () => _openDetail(selected[i]),
+                              onRemove: selected.length > 2
+                                  ? () {
+                                      PerchHaptics.selectionClick();
+                                      setState(
+                                        () =>
+                                            _selectedIds.remove(selected[i].id),
+                                      );
+                                    }
+                                  : null,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _CompareGroup(
-                    title: 'PRICE & VALUE',
-                    children: [
-                      _CompareRow(
-                        label: 'Asking price',
-                        values: [
-                          for (final h in selected)
-                            h.price != null
-                                ? formatPrice(h.price, h.currency)
-                                : '—',
-                        ],
-                        subValues: [
-                          for (final h in selected)
-                            h.price != null
-                                ? formatPriceShort(h.price, h.currency)
-                                : null,
-                        ],
-                        winners: bestPrice,
-                      ),
-                      _CompareRow(
-                        label: 'Rate / sq ft',
-                        values: [
-                          for (final h in selected)
-                            formatPricePerSqft(
-                              h.price,
-                              h.areaSqft,
-                              h.currency,
-                            ).isNotEmpty
-                                ? formatPricePerSqft(
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 60),
+                    child: _CompareGroup(
+                      title: 'PRICE & VALUE',
+                      children: [
+                        _CompareRow(
+                          label: 'Asking price',
+                          values: [
+                            for (final h in selected)
+                              h.price != null
+                                  ? formatPrice(h.price, h.currency)
+                                  : '—',
+                          ],
+                          subValues: [
+                            for (final h in selected)
+                              h.price != null
+                                  ? formatPriceShort(h.price, h.currency)
+                                  : null,
+                          ],
+                          winners: bestPrice,
+                        ),
+                        _CompareRow(
+                          label: 'Rate / sq ft',
+                          values: [
+                            for (final h in selected)
+                              formatPricePerSqft(
                                     h.price,
                                     h.areaSqft,
                                     h.currency,
-                                  )
-                                : '—',
-                        ],
-                        winners: bestRate,
-                      ),
-                      _CompareRow(
-                        label: 'Maintenance',
-                        values: [
-                          for (final h in selected)
-                            h.checklist.monthlyMaintenance != null
-                                ? '${formatPrice(h.checklist.monthlyMaintenance, h.currency)}/mo'
-                                : '—',
-                        ],
-                        winners: bestMaintenance,
-                      ),
-                    ],
+                                  ).isNotEmpty
+                                  ? formatPricePerSqft(
+                                      h.price,
+                                      h.areaSqft,
+                                      h.currency,
+                                    )
+                                  : '—',
+                          ],
+                          winners: bestRate,
+                        ),
+                        _CompareRow(
+                          label: 'Maintenance',
+                          values: [
+                            for (final h in selected)
+                              h.checklist.monthlyMaintenance != null
+                                  ? '${formatPrice(h.checklist.monthlyMaintenance, h.currency)}/mo'
+                                  : '—',
+                          ],
+                          winners: bestMaintenance,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _CompareGroup(
-                    title: 'SPACE & LAYOUT',
-                    children: [
-                      _CompareRow(
-                        label: 'Beds',
-                        values: [
-                          for (final h in selected)
-                            h.beds != null ? formatSpecNumber(h.beds!) : '—',
-                        ],
-                        winners: bestBeds,
-                      ),
-                      _CompareRow(
-                        label: 'Baths',
-                        values: [
-                          for (final h in selected)
-                            h.baths != null ? formatSpecNumber(h.baths!) : '—',
-                        ],
-                        winners: bestBaths,
-                      ),
-                      _CompareRow(
-                        label: 'Total area',
-                        values: [
-                          for (final h in selected)
-                            h.areaSqft != null ? formatArea(h.areaSqft) : '—',
-                        ],
-                        winners: bestArea,
-                      ),
-                      _CompareRow(
-                        label: 'Carpet ratio',
-                        values: [
-                          for (final h in selected)
-                            h.checklist.carpetRatioPercent != null
-                                ? '${h.checklist.carpetRatioPercent}%'
-                                : '—',
-                        ],
-                        winners: bestCarpetRatio,
-                      ),
-                    ],
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 110),
+                    child: _CompareGroup(
+                      title: 'SPACE & LAYOUT',
+                      children: [
+                        _CompareRow(
+                          label: 'Beds',
+                          values: [
+                            for (final h in selected)
+                              h.beds != null ? formatSpecNumber(h.beds!) : '—',
+                          ],
+                          winners: bestBeds,
+                        ),
+                        _CompareRow(
+                          label: 'Baths',
+                          values: [
+                            for (final h in selected)
+                              h.baths != null
+                                  ? formatSpecNumber(h.baths!)
+                                  : '—',
+                          ],
+                          winners: bestBaths,
+                        ),
+                        _CompareRow(
+                          label: 'Total area',
+                          values: [
+                            for (final h in selected)
+                              h.areaSqft != null
+                                  ? formatArea(h.areaSqft)
+                                  : '—',
+                          ],
+                          winners: bestArea,
+                        ),
+                        _CompareRow(
+                          label: 'Carpet ratio',
+                          values: [
+                            for (final h in selected)
+                              h.checklist.carpetRatioPercent != null
+                                  ? '${h.checklist.carpetRatioPercent}%'
+                                  : '—',
+                          ],
+                          winners: bestCarpetRatio,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _CompareGroup(
-                    title: 'CHECKLIST',
-                    children: [
-                      _CompareRow(
-                        label: 'Essentials',
-                        values: [
-                          for (final h in selected)
-                            h.checklist.answeredCount > 0
-                                ? '${h.checklist.yesCount}/${h.checklist.answeredCount} yes'
-                                : '—',
-                        ],
-                        winners: bestChecklistScore,
-                      ),
-                      _CompareRow(
-                        label: 'Vastu',
-                        values: [
-                          for (final h in selected)
-                            h.checklist.vastu.trim().isNotEmpty
-                                ? h.checklist.vastu.trim()
-                                : '—',
-                        ],
-                      ),
-                      _CompareRow(
-                        label: '24×7 water',
-                        values: [
-                          for (final h in selected)
-                            _boolLabel(h.checklist.waterSupply),
-                        ],
-                      ),
-                      _CompareRow(
-                        label: 'Power backup',
-                        values: [
-                          for (final h in selected)
-                            _boolLabel(h.checklist.powerBackup),
-                        ],
-                      ),
-                      _CompareRow(
-                        label: 'Parking',
-                        values: [
-                          for (final h in selected)
-                            _boolLabel(h.checklist.coveredParking),
-                        ],
-                      ),
-                      _CompareRow(
-                        label: 'Lift',
-                        values: [
-                          for (final h in selected)
-                            _boolLabel(h.checklist.lift),
-                        ],
-                      ),
-                      _CompareRow(
-                        label: 'Gated',
-                        values: [
-                          for (final h in selected)
-                            _boolLabel(h.checklist.gatedSociety),
-                        ],
-                      ),
-                    ],
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 160),
+                    child: _CompareGroup(
+                      title: 'CHECKLIST',
+                      children: [
+                        _CompareRow(
+                          label: 'Essentials',
+                          values: [
+                            for (final h in selected)
+                              h.checklist.answeredCount > 0
+                                  ? '${h.checklist.yesCount}/${h.checklist.answeredCount} yes'
+                                  : '—',
+                          ],
+                          winners: bestChecklistScore,
+                        ),
+                        _CompareRow(
+                          label: 'Vastu',
+                          values: [
+                            for (final h in selected)
+                              h.checklist.vastu.trim().isNotEmpty
+                                  ? h.checklist.vastu.trim()
+                                  : '—',
+                          ],
+                        ),
+                        _CompareRow(
+                          label: '24×7 water',
+                          values: [
+                            for (final h in selected)
+                              _boolLabel(h.checklist.waterSupply),
+                          ],
+                        ),
+                        _CompareRow(
+                          label: 'Power backup',
+                          values: [
+                            for (final h in selected)
+                              _boolLabel(h.checklist.powerBackup),
+                          ],
+                        ),
+                        _CompareRow(
+                          label: 'Parking',
+                          values: [
+                            for (final h in selected)
+                              _boolLabel(h.checklist.coveredParking),
+                          ],
+                        ),
+                        _CompareRow(
+                          label: 'Lift',
+                          values: [
+                            for (final h in selected)
+                              _boolLabel(h.checklist.lift),
+                          ],
+                        ),
+                        _CompareRow(
+                          label: 'Gated',
+                          values: [
+                            for (final h in selected)
+                              _boolLabel(h.checklist.gatedSociety),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _CompareGroup(
-                    title: 'STATUS & VISIT',
-                    children: [
-                      _CompareRow(
-                        label: 'Stage',
-                        values: [for (final h in selected) h.status.label],
-                      ),
-                      _CompareRow(
-                        label: 'Visit',
-                        values: [
-                          for (final h in selected)
-                            h.tourDateTime != null
-                                ? formatTourDateTime(h.tourDateTime!)
-                                : '—',
-                        ],
-                      ),
-                      _CompareRow(
-                        label: 'Contact',
-                        values: [
-                          for (final h in selected)
-                            h.contactName.trim().isNotEmpty
-                                ? h.contactName.trim()
-                                : '—',
-                        ],
-                      ),
-                    ],
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 210),
+                    child: _CompareGroup(
+                      title: 'STATUS & VISIT',
+                      children: [
+                        _CompareRow(
+                          label: 'Stage',
+                          values: [for (final h in selected) h.status.label],
+                        ),
+                        _CompareRow(
+                          label: 'Visit',
+                          values: [
+                            for (final h in selected)
+                              h.tourDateTime != null
+                                  ? formatTourDateTime(h.tourDateTime!)
+                                  : '—',
+                          ],
+                        ),
+                        _CompareRow(
+                          label: 'Contact',
+                          values: [
+                            for (final h in selected)
+                              h.contactName.trim().isNotEmpty
+                                  ? h.contactName.trim()
+                                  : '—',
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -441,73 +465,77 @@ class _HeaderHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: PerchColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: PerchColors.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: AspectRatio(
-                      aspectRatio: 4 / 3,
-                      child: HousePhoto(
-                        path: house.coverPhoto,
-                        cacheWidth: 400,
-                        placeholderSeed: house.id.hashCode,
+    final p = context.palette;
+    return PressableScale(
+      pressedScale: 0.96,
+      child: Material(
+        color: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: p.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: HousePhoto(
+                          path: house.coverPhoto,
+                          cacheWidth: 400,
+                          placeholderSeed: house.id.hashCode,
+                        ),
                       ),
                     ),
-                  ),
-                  if (onRemove != null)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Material(
-                        color: const Color(0xCC1D2822),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          onTap: onRemove,
-                          customBorder: const CircleBorder(),
-                          child: const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 14,
-                              color: Colors.white,
+                    if (onRemove != null)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Material(
+                          color: const Color(0xCC1D2822),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: onRemove,
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                house.displayTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Fraunces',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  height: 1.15,
-                  color: PerchColors.ink,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 6),
-              StatusPill(status: house.status),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  house.displayTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Fraunces',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: 1.15,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                StatusPill(status: house.status),
+              ],
+            ),
           ),
         ),
       ),
@@ -523,6 +551,7 @@ class _CompareGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -530,27 +559,27 @@ class _CompareGroup extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(6, 0, 6, 7),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Manrope',
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.85,
-              color: PerchColors.muted,
+              color: p.muted,
             ),
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: PerchColors.surface,
+            color: p.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: PerchColors.line),
+            border: Border.all(color: p.line),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0)
-                  const Divider(height: 1, thickness: 1, color: PerchColors.line),
+                  Divider(height: 1, thickness: 1, color: p.line),
                 children[i],
               ],
             ],
@@ -576,6 +605,7 @@ class _CompareRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
@@ -583,11 +613,11 @@ class _CompareRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Manrope',
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: PerchColors.muted,
+              color: p.muted,
             ),
           ),
           const SizedBox(height: 6),
@@ -596,16 +626,18 @@ class _CompareRow extends StatelessWidget {
               for (var i = 0; i < values.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: winners.contains(i)
-                          ? PerchColors.pineSoft
-                          : PerchColors.cream,
+                      color: winners.contains(i) ? p.pineSoft : p.cream,
                       borderRadius: BorderRadius.circular(10),
+                      border: winners.contains(i)
+                          ? Border.all(color: p.pine.withValues(alpha: 0.28))
+                          : null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,19 +654,17 @@ class _CompareRow extends StatelessWidget {
                                   fontFamily: 'Manrope',
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
-                                  color: winners.contains(i)
-                                      ? PerchColors.pine
-                                      : PerchColors.ink,
+                                  color: winners.contains(i) ? p.pine : p.ink,
                                 ),
                               ),
                             ),
                             if (winners.contains(i))
-                              const Padding(
-                                padding: EdgeInsets.only(left: 3),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 3),
                                 child: Icon(
                                   Icons.star_rounded,
                                   size: 13,
-                                  color: PerchColors.pine,
+                                  color: p.pine,
                                 ),
                               ),
                           ],
@@ -644,11 +674,11 @@ class _CompareRow extends StatelessWidget {
                             subValues![i]!.isNotEmpty)
                           Text(
                             subValues![i]!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
-                              color: PerchColors.muted,
+                              color: p.muted,
                             ),
                           ),
                       ],
@@ -682,13 +712,15 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
-        decoration: const BoxDecoration(
-          color: PerchColors.cream,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: p.cream,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: p.isDark ? Border(top: BorderSide(color: p.line)) : null,
         ),
         child: SafeArea(
           top: false,
@@ -706,29 +738,29 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: PerchColors.lineStrong,
+                          color: p.lineStrong,
                           borderRadius: BorderRadius.circular(100),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Select 2–3 homes',
                       style: TextStyle(
                         fontFamily: 'Fraunces',
                         fontSize: 23,
                         fontWeight: FontWeight.w600,
-                        color: PerchColors.ink,
+                        color: p.ink,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '${_picked.length} of 3 selected',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: PerchColors.muted,
+                        color: p.muted,
                       ),
                     ),
                   ],
@@ -745,13 +777,11 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
                     final selected = _picked.contains(house.id);
                     final canAdd = _picked.length < 3;
                     return Material(
-                      color: selected
-                          ? PerchColors.pineSoft
-                          : PerchColors.surface,
+                      color: selected ? p.pineSoft : p.surface,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
                         side: BorderSide(
-                          color: selected ? PerchColors.pine : PerchColors.line,
+                          color: selected ? p.pine : p.line,
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -791,11 +821,11 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
                                       house.displayTitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'Manrope',
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
-                                        color: PerchColors.ink,
+                                        color: p.ink,
                                       ),
                                     ),
                                     if (house.price != null)
@@ -804,11 +834,11 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
                                           house.price,
                                           house.currency,
                                         ),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Manrope',
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: PerchColors.muted,
+                                          color: p.muted,
                                         ),
                                       ),
                                   ],
@@ -820,10 +850,8 @@ class _ComparePickerSheetState extends State<_ComparePickerSheet> {
                                     : Icons.circle_outlined,
                                 size: 22,
                                 color: selected
-                                    ? PerchColors.pine
-                                    : (canAdd
-                                          ? PerchColors.faint
-                                          : PerchColors.lineStrong),
+                                    ? p.pine
+                                    : (canAdd ? p.faint : p.lineStrong),
                               ),
                             ],
                           ),

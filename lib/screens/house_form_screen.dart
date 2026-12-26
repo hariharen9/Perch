@@ -29,12 +29,12 @@ class HouseFormResult {
 
 const int _kMaxPhotos = 12;
 
-const TextStyle _inputStyle = TextStyle(
+TextStyle _inputStyle(BuildContext context) => TextStyle(
   fontFamily: 'Manrope',
   fontSize: 15,
   fontWeight: FontWeight.w600,
   height: 1.3,
-  color: PerchColors.ink,
+  color: context.palette.ink,
 );
 
 class HouseFormScreen extends StatefulWidget {
@@ -644,14 +644,14 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
     final title = _isEditing ? 'Edit home' : 'Add a home';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: kDarkSystemBars,
+      value: context.palette.systemBars,
       child: PopScope<Object?>(
         canPop: !_dirty || _allowPop,
         onPopInvokedWithResult: _handlePopAttempt,
         child: Scaffold(
-          backgroundColor: PerchColors.cream,
+          backgroundColor: context.palette.cream,
           appBar: AppBar(
-            backgroundColor: PerchColors.cream,
+            backgroundColor: context.palette.cream,
             leadingWidth: 60,
             leading: Padding(
               padding: const EdgeInsets.only(left: 12),
@@ -664,21 +664,21 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                         ? 'Close edit form'
                         : 'Close add home form',
                     child: Material(
-                      color: PerchColors.surface,
-                      shape: const CircleBorder(
-                        side: BorderSide(color: PerchColors.line),
+                      color: context.palette.surface,
+                      shape: CircleBorder(
+                        side: BorderSide(color: context.palette.line),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => Navigator.of(context).maybePop(),
                         customBorder: const CircleBorder(),
-                        child: const SizedBox(
+                        child: SizedBox(
                           width: 42,
                           height: 42,
                           child: Icon(
                             Icons.close_rounded,
                             size: 22,
-                            color: PerchColors.ink,
+                            color: context.palette.ink,
                           ),
                         ),
                       ),
@@ -703,13 +703,13 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                     _isEditing
                         ? 'Keep this home up to date.'
                         : 'Let\'s remember this one.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Fraunces',
                       fontSize: 30,
                       fontWeight: FontWeight.w600,
                       height: 1.08,
                       letterSpacing: -0.7,
-                      color: PerchColors.ink,
+                      color: context.palette.ink,
                     ),
                   ),
                   const SizedBox(height: 7),
@@ -717,12 +717,12 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                     _isEditing
                         ? 'Update what changed — everything stays private on this device.'
                         : 'Start with a photo and a name. Add the rest whenever you like.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                       height: 1.45,
-                      color: PerchColors.muted,
+                      color: context.palette.muted,
                     ),
                   ),
                   const SizedBox(height: 26),
@@ -748,7 +748,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           controller: _titleController,
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           decoration: InputDecoration(
                             labelText: 'Home name',
                             hintText: 'e.g. Mango Tree Villa',
@@ -770,7 +770,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           textInputAction: TextInputAction.next,
                           maxLines: 2,
                           minLines: 1,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           decoration: const InputDecoration(
                             labelText: 'Address',
                             hintText: 'Street, area, city',
@@ -803,7 +803,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                 controller: _priceController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: <TextInputFormatter>[
                                   GroupedNumberInputFormatter(
                                     maxDigits: 12,
@@ -833,7 +833,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                       decimal: true,
                                     ),
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: const <TextInputFormatter>[
                                   SmallDecimalInputFormatter(),
                                 ],
@@ -853,7 +853,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                       decimal: true,
                                     ),
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: const <TextInputFormatter>[
                                   SmallDecimalInputFormatter(),
                                 ],
@@ -871,7 +871,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                 controller: _areaController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: const <TextInputFormatter>[
                                   GroupedNumberInputFormatter(maxDigits: 7),
                                 ],
@@ -901,21 +901,21 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                   padding: const EdgeInsets.only(top: 10),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.insights_outlined,
                                         size: 15,
-                                        color: PerchColors.pine,
+                                        color: context.palette.pine,
                                       ),
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Text(
                                           meta,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: 'Manrope',
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
                                             height: 1.2,
-                                            color: PerchColors.pine,
+                                            color: context.palette.pine,
                                           ),
                                         ),
                                       ),
@@ -1002,12 +1002,12 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                             Expanded(
                               child: Text(
                                 '${_status.blurb}. You can move stages anytime from the progress tracker.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'Manrope',
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                   height: 1.4,
-                                  color: PerchColors.muted,
+                                  color: context.palette.muted,
                                 ),
                               ),
                             ),
@@ -1018,16 +1018,16 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           const SizedBox(height: 12),
                           Material(
                             color: _tourDateTime != null
-                                ? PerchColors.terracottaSoft
-                                : PerchColors.surface,
+                                ? context.palette.terracottaSoft
+                                : context.palette.surface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                               side: BorderSide(
                                 color: _tourDateTime != null
-                                    ? PerchColors.terracottaDeep.withValues(
+                                    ? context.palette.terracottaDeep.withValues(
                                         alpha: 0.25,
                                       )
-                                    : PerchColors.line,
+                                    : context.palette.line,
                               ),
                             ),
                             clipBehavior: Clip.antiAlias,
@@ -1073,8 +1073,8 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                           : Icons.calendar_today_outlined,
                                       size: 18,
                                       color: _tourDateTime != null
-                                          ? PerchColors.terracottaDeep
-                                          : PerchColors.pine,
+                                          ? context.palette.terracottaDeep
+                                          : context.palette.pine,
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
@@ -1082,18 +1082,18 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                         _tourDateTime != null
                                             ? '${formatTourDateTime(_tourDateTime!)} · ${reminderLeadLabel(_tourReminderMinutes)}'
                                             : 'Set visit date & reminder',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Manrope',
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: PerchColors.ink,
+                                          color: context.palette.ink,
                                         ),
                                       ),
                                     ),
-                                    const Icon(
+                                    Icon(
                                       Icons.chevron_right_rounded,
                                       size: 19,
-                                      color: PerchColors.muted,
+                                      color: context.palette.muted,
                                     ),
                                   ],
                                 ),
@@ -1181,13 +1181,13 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'Vastu facing',
                           style: TextStyle(
                             fontFamily: 'Manrope',
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: PerchColors.muted,
+                            color: context.palette.muted,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1221,7 +1221,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                 controller: _carpetController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: const <TextInputFormatter>[
                                   GroupedNumberInputFormatter(maxDigits: 7),
                                 ],
@@ -1238,7 +1238,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                 controller: _superBuiltUpController,
                                 keyboardType: TextInputType.number,
                                 textInputAction: TextInputAction.next,
-                                style: _inputStyle,
+                                style: _inputStyle(context),
                                 inputFormatters: const <TextInputFormatter>[
                                   GroupedNumberInputFormatter(maxDigits: 7),
                                 ],
@@ -1271,11 +1271,11 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                                   padding: const EdgeInsets.only(top: 8),
                                   child: Text(
                                     '$ratio% carpet efficiency',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Manrope',
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: PerchColors.pine,
+                                      color: context.palette.pine,
                                     ),
                                   ),
                                 );
@@ -1289,7 +1289,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           controller: _maintenanceController,
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           inputFormatters: <TextInputFormatter>[
                             GroupedNumberInputFormatter(
                               maxDigits: 8,
@@ -1322,7 +1322,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           controller: _contactNameController,
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           decoration: const InputDecoration(
                             labelText: 'Contact name',
                             hintText: 'e.g. Ananya Iyer',
@@ -1338,7 +1338,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           controller: _contactRoleController,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           decoration: const InputDecoration(
                             labelText: 'Role or agency',
                             hintText: 'e.g. Listing agent · Prestige Realty',
@@ -1351,7 +1351,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           validator: _validatePhone,
                           inputFormatters: <TextInputFormatter>[
                             FilteringTextInputFormatter.allow(
@@ -1373,7 +1373,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                           autocorrect: false,
                           enableSuggestions: false,
                           textInputAction: TextInputAction.next,
-                          style: _inputStyle,
+                          style: _inputStyle(context),
                           validator: _validateEmail,
                           decoration: const InputDecoration(
                             labelText: 'Email',
@@ -1399,7 +1399,7 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                       keyboardType: TextInputType.multiline,
                       maxLines: 6,
                       minLines: 4,
-                      style: _inputStyle.copyWith(
+                      style: _inputStyle(context).copyWith(
                         height: 1.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1423,9 +1423,9 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
   Widget _buildSaveBar() {
     return Container(
       decoration: BoxDecoration(
-        color: PerchColors.cream,
+        color: context.palette.cream,
         border: Border(
-          top: BorderSide(color: PerchColors.line.withValues(alpha: 0.8)),
+          top: BorderSide(color: context.palette.line.withValues(alpha: 0.8)),
         ),
         boxShadow: const <BoxShadow>[
           BoxShadow(
@@ -1504,23 +1504,23 @@ class _FormSection extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: PerchColors.pineSoft,
+                color: context.palette.pineSoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: 16, color: PerchColors.pine),
+              child: Icon(icon, size: 16, color: context.palette.pine),
             ),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                   height: 1.2,
                   letterSpacing: 0.1,
-                  color: PerchColors.ink,
+                  color: context.palette.ink,
                 ),
               ),
             ),
@@ -1528,17 +1528,17 @@ class _FormSection extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: PerchColors.creamDeep,
+                  color: context.palette.creamDeep,
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
                   trailing!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Manrope',
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
-                    color: PerchColors.muted,
+                    color: context.palette.muted,
                   ),
                 ),
               ),
@@ -1549,12 +1549,12 @@ class _FormSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(39, 4, 0, 0),
             child: Text(
               subtitle!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Manrope',
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 height: 1.42,
-                color: PerchColors.muted,
+                color: context.palette.muted,
               ),
             ),
           ),
@@ -1592,7 +1592,7 @@ class _LinkFormField extends StatelessWidget {
       autocorrect: false,
       enableSuggestions: false,
       validator: validator,
-      style: _inputStyle,
+      style: _inputStyle(context),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -1604,8 +1604,8 @@ class _LinkFormField extends StatelessWidget {
             tooltip: 'Paste',
             icon: const Icon(Icons.content_paste_rounded, size: 18),
             style: IconButton.styleFrom(
-              backgroundColor: PerchColors.cream,
-              foregroundColor: PerchColors.pine,
+              backgroundColor: context.palette.cream,
+              foregroundColor: context.palette.pine,
               fixedSize: const Size(38, 38),
               minimumSize: const Size(38, 38),
               maximumSize: const Size(38, 38),
@@ -1637,30 +1637,30 @@ class _CurrencyPicker extends StatelessWidget {
       height: 56,
       padding: const EdgeInsets.only(left: 13, right: 6),
       decoration: BoxDecoration(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: PerchColors.line),
+        border: Border.all(color: context.palette.line),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isDense: true,
           borderRadius: BorderRadius.circular(16),
-          dropdownColor: PerchColors.surface,
-          icon: const Padding(
+          dropdownColor: context.palette.surface,
+          icon: Padding(
             padding: EdgeInsets.only(left: 3),
             child: Icon(
               Icons.expand_more_rounded,
               size: 18,
-              color: PerchColors.muted,
+              color: context.palette.muted,
             ),
           ),
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Manrope',
             fontSize: 17,
             fontWeight: FontWeight.w800,
             height: 1.2,
-            color: PerchColors.ink,
+            color: context.palette.ink,
           ),
           items: [
             for (final symbol in kSupportedCurrencies)
@@ -1688,16 +1688,19 @@ class _StatusChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final statusColor = status.colorFor(p.isDark);
+    final selectedFg = p.isDark ? const Color(0xFF0E1612) : Colors.white;
     return Semantics(
       button: true,
       selected: selected,
       label: '${status.label}: ${status.blurb}',
       child: Material(
-        color: selected ? status.color : PerchColors.surface,
+        color: selected ? statusColor : p.surface,
         elevation: selected ? 1.5 : 0,
-        shadowColor: status.color.withValues(alpha: 0.4),
+        shadowColor: statusColor.withValues(alpha: 0.4),
         shape: StadiumBorder(
-          side: BorderSide(color: selected ? status.color : PerchColors.line),
+          side: BorderSide(color: selected ? statusColor : p.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1710,7 +1713,7 @@ class _StatusChoice extends StatelessWidget {
                 Icon(
                   selected ? Icons.check_rounded : status.icon,
                   size: 15,
-                  color: selected ? Colors.white : status.color,
+                  color: selected ? selectedFg : statusColor,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -1720,7 +1723,7 @@ class _StatusChoice extends StatelessWidget {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
-                    color: selected ? Colors.white : PerchColors.ink,
+                    color: selected ? selectedFg : p.ink,
                   ),
                 ),
               ],
@@ -1764,7 +1767,7 @@ class _FormPhotoTile extends StatelessWidget {
             child: Tooltip(
               message: isCover ? 'Cover photo' : 'Make cover',
               child: Material(
-                color: PerchColors.creamDeep,
+                color: context.palette.creamDeep,
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -1787,7 +1790,7 @@ class _FormPhotoTile extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: PerchColors.pine.withValues(alpha: 0.94),
+                              color: context.palette.pine.withValues(alpha: 0.94),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Row(
@@ -1895,19 +1898,19 @@ class _AddPhotoTile extends StatelessWidget {
                       Container(
                         width: 38,
                         height: 38,
-                        decoration: const BoxDecoration(
-                          color: PerchColors.pineSoft,
+                        decoration: BoxDecoration(
+                          color: context.palette.pineSoft,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(
+                        child: Icon(
                           Icons.add_a_photo_outlined,
                           size: 19,
-                          color: PerchColors.pine,
+                          color: context.palette.pine,
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Column(
+                      Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1918,7 +1921,7 @@ class _AddPhotoTile extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                               height: 1.2,
-                              color: PerchColors.ink,
+                              color: context.palette.ink,
                             ),
                           ),
                           SizedBox(height: 2),
@@ -1929,20 +1932,20 @@ class _AddPhotoTile extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                               height: 1.2,
-                              color: PerchColors.muted,
+                              color: context.palette.muted,
                             ),
                           ),
                         ],
                       ),
                     ],
                   )
-                : const Column(
+                : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.add_a_photo_outlined,
                         size: 22,
-                        color: PerchColors.pine,
+                        color: context.palette.pine,
                       ),
                       SizedBox(height: 5),
                       Text(
@@ -1952,7 +1955,7 @@ class _AddPhotoTile extends StatelessWidget {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           height: 1.2,
-                          color: PerchColors.pine,
+                          color: context.palette.pine,
                         ),
                       ),
                     ],
@@ -2016,8 +2019,8 @@ class _PhotoSourceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: PerchColors.cream,
+      decoration: BoxDecoration(
+        color: context.palette.cream,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -2033,7 +2036,7 @@ class _PhotoSourceSheet extends StatelessWidget {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: PerchColors.lineStrong,
+                    color: context.palette.lineStrong,
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -2041,7 +2044,7 @@ class _PhotoSourceSheet extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Add photos',
                       style: TextStyle(
@@ -2050,7 +2053,7 @@ class _PhotoSourceSheet extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         height: 1.1,
                         letterSpacing: -0.4,
-                        color: PerchColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                   ),
@@ -2059,7 +2062,7 @@ class _PhotoSourceSheet extends StatelessWidget {
                     tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded, size: 22),
                     style: IconButton.styleFrom(
-                      backgroundColor: PerchColors.creamDeep,
+                      backgroundColor: context.palette.creamDeep,
                       fixedSize: const Size(38, 38),
                       minimumSize: const Size(38, 38),
                       maximumSize: const Size(38, 38),
@@ -2069,22 +2072,22 @@ class _PhotoSourceSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Pick a few now — you can change the cover or remove any photo later.',
                 style: TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   height: 1.45,
-                  color: PerchColors.muted,
+                  color: context.palette.muted,
                 ),
               ),
               const SizedBox(height: 16),
               _SourceOption(
                 key: const ValueKey<String>('photo_source_gallery'),
                 icon: Icons.photo_library_outlined,
-                iconBackground: PerchColors.pineSoft,
-                iconColor: PerchColors.pine,
+                iconBackground: context.palette.pineSoft,
+                iconColor: context.palette.pine,
                 title: 'Choose from gallery',
                 subtitle: 'Pick one or several photos',
                 onTap: () => Navigator.of(context).pop(_PhotoSource.gallery),
@@ -2093,8 +2096,8 @@ class _PhotoSourceSheet extends StatelessWidget {
               _SourceOption(
                 key: const ValueKey<String>('photo_source_camera'),
                 icon: Icons.photo_camera_outlined,
-                iconBackground: PerchColors.terracottaSoft,
-                iconColor: PerchColors.terracottaDeep,
+                iconBackground: context.palette.terracottaSoft,
+                iconColor: context.palette.terracottaDeep,
                 title: 'Take a photo',
                 subtitle: 'Use your camera',
                 onTap: () => Navigator.of(context).pop(_PhotoSource.camera),
@@ -2128,10 +2131,10 @@ class _SourceOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: PerchColors.surface,
+      color: context.palette.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: PerchColors.line),
+        side: BorderSide(color: context.palette.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -2157,32 +2160,32 @@ class _SourceOption extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
-                        color: PerchColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         height: 1.3,
-                        color: PerchColors.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 22,
-                color: PerchColors.faint,
+                color: context.palette.faint,
               ),
             ],
           ),
@@ -2208,19 +2211,19 @@ class _TriStateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = switch (value) {
-      true => PerchColors.pineSoft,
-      false => PerchColors.dangerSoft,
-      null => PerchColors.surface,
+      true => context.palette.pineSoft,
+      false => context.palette.dangerSoft,
+      null => context.palette.surface,
     };
     final fg = switch (value) {
-      true => PerchColors.pine,
-      false => PerchColors.danger,
-      null => PerchColors.ink,
+      true => context.palette.pine,
+      false => context.palette.danger,
+      null => context.palette.ink,
     };
     final border = switch (value) {
-      true => PerchColors.pine.withValues(alpha: 0.35),
-      false => PerchColors.danger.withValues(alpha: 0.35),
-      null => PerchColors.line,
+      true => context.palette.pine.withValues(alpha: 0.35),
+      false => context.palette.danger.withValues(alpha: 0.35),
+      null => context.palette.line,
     };
     final stateIcon = switch (value) {
       true => Icons.check_rounded,
@@ -2281,27 +2284,32 @@ class _VastuChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? PerchColors.pine : PerchColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(11),
-        side: BorderSide(
-          color: selected ? PerchColors.pine : PerchColors.line,
+    final p = context.palette;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: ShapeDecoration(
+        color: selected ? p.primaryFill : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+          side: BorderSide(color: selected ? p.primaryFill : p.line),
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
-              color: selected ? const Color(0xFFFFFBF4) : PerchColors.ink,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+                color: selected ? p.primaryText : p.ink,
+              ),
             ),
           ),
         ),

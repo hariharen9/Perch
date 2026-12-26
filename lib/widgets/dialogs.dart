@@ -17,9 +17,10 @@ Future<bool> showPerchConfirmDialog({
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x73101814),
+    barrierColor: const Color(0x88080D0A),
     builder: (dialogContext) {
       final theme = Theme.of(dialogContext);
+      final p = dialogContext.palette;
       return Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 24),
         clipBehavior: Clip.antiAlias,
@@ -53,7 +54,7 @@ Future<bool> showPerchConfirmDialog({
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(dialogContext).pop(false),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: PerchColors.cream,
+                        backgroundColor: p.cream,
                         minimumSize: const Size.fromHeight(48),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         textStyle: const TextStyle(
@@ -76,7 +77,8 @@ Future<bool> showPerchConfirmDialog({
                       style: FilledButton.styleFrom(
                         backgroundColor: destructive
                             ? PerchColors.danger
-                            : PerchColors.pine,
+                            : p.primaryFill,
+                        foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(48),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         textStyle: const TextStyle(
@@ -104,11 +106,12 @@ Future<bool> showPerchConfirmDialog({
 }
 
 Future<bool> confirmDeleteHouse(BuildContext context, House house) {
+  final p = context.palette;
   return showPerchConfirmDialog(
     context: context,
     icon: Icons.delete_outline_rounded,
-    iconColor: PerchColors.danger,
-    iconBackground: PerchColors.dangerSoft,
+    iconColor: p.danger,
+    iconBackground: p.dangerSoft,
     title: 'Delete this home?',
     message:
         'This removes ${house.displayTitle}, its photos, notes, and contact details from this device. It can\'t be undone.',
@@ -119,11 +122,12 @@ Future<bool> confirmDeleteHouse(BuildContext context, House house) {
 }
 
 Future<bool> confirmDiscardDraft(BuildContext context) {
+  final p = context.palette;
   return showPerchConfirmDialog(
     context: context,
     icon: Icons.edit_off_rounded,
-    iconColor: PerchColors.terracottaDeep,
-    iconBackground: PerchColors.terracottaSoft,
+    iconColor: p.terracottaDeep,
+    iconBackground: p.terracottaSoft,
     title: 'Discard this draft?',
     message: 'Your changes aren\'t saved yet. You can always come back and add them later.',
     cancelLabel: 'Keep editing',

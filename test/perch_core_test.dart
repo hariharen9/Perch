@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perch/data/backup_service.dart';
@@ -893,6 +894,13 @@ void main() {
       expect(parsed.photoCount, 1);
       expect(parsed.settings?.haptics, isFalse);
       expect(parsed.settings?.currency, '₹');
+      expect(parsed.settings?.themeMode.name, 'system');
+      expect(
+        PerchSettings.fromJson(
+          const PerchSettings(currency: '₹', themeMode: ThemeMode.dark).toJson(),
+        ).themeMode,
+        ThemeMode.dark,
+      );
       expect(parsed.houses.single.checklist.vastu, 'East');
       expect(parsed.houses.single.tourDateTime, tourAt);
 

@@ -59,6 +59,30 @@ extension HouseStatusStyle on HouseStatus {
     HouseStatus.offerMade => const Color(0xFFE1F2E8),
     HouseStatus.passed => const Color(0xFFEDE9E3),
   };
+
+  Color colorFor(bool isDark) {
+    if (!isDark) return color;
+    return switch (this) {
+      HouseStatus.saved => const Color(0xFF79B4DA),
+      HouseStatus.contacted => const Color(0xFFE5B457),
+      HouseStatus.tourBooked => const Color(0xFFEC9670),
+      HouseStatus.visited => const Color(0xFFB19CF2),
+      HouseStatus.offerMade => const Color(0xFF64D19A),
+      HouseStatus.passed => const Color(0xFFA7A096),
+    };
+  }
+
+  Color softColorFor(bool isDark) {
+    if (!isDark) return softColor;
+    return switch (this) {
+      HouseStatus.saved => const Color(0xFF1B2E3B),
+      HouseStatus.contacted => const Color(0xFF342815),
+      HouseStatus.tourBooked => const Color(0xFF3A231A),
+      HouseStatus.visited => const Color(0xFF28213B),
+      HouseStatus.offerMade => const Color(0xFF183426),
+      HouseStatus.passed => const Color(0xFF26231F),
+    };
+  }
 }
 
 /// The five active stages shown in the progress tracker. [passed] is a

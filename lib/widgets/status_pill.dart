@@ -20,19 +20,29 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onPhoto ? PerchColors.ink : status.color;
-    return Container(
+    final p = context.palette;
+    final statusColor = status.colorFor(p.isDark);
+    final statusSoft = status.softColorFor(p.isDark);
+    final foreground = onPhoto ? p.ink : statusColor;
+    final bg = onPhoto ? p.overlaySurface : statusSoft;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       padding: EdgeInsets.fromLTRB(showIcon ? 8 : 10, 6, 11, 6),
       decoration: BoxDecoration(
-        color: onPhoto ? const Color(0xF2FFFDF9) : status.softColor,
+        color: bg,
         borderRadius: BorderRadius.circular(100),
         border: onPhoto
-            ? Border.all(color: Colors.white.withValues(alpha: 0.55))
-            : Border.all(color: status.color.withValues(alpha: 0.14)),
+            ? Border.all(
+                color: p.isDark
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.55),
+              )
+            : Border.all(color: statusColor.withValues(alpha: 0.18)),
         boxShadow: onPhoto
             ? const <BoxShadow>[
                 BoxShadow(
-                  color: Color(0x2214261E),
+                  color: Color(0x280A140F),
                   blurRadius: 10,
                   offset: Offset(0, 3),
                 ),
@@ -43,13 +53,13 @@ class StatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showIcon)
-            Icon(status.icon, size: 14, color: status.color)
+            Icon(status.icon, size: 14, color: statusColor)
           else
             Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(
-                color: status.color,
+                color: statusColor,
                 shape: BoxShape.circle,
               ),
             ),

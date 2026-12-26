@@ -7,6 +7,7 @@ import '../utils/formatters.dart';
 import '../utils/house_actions.dart';
 import '../utils/links.dart';
 import 'house_photo.dart';
+import 'motion.dart';
 import 'status_pill.dart';
 
 enum HouseCardAction { edit, delete }
@@ -137,24 +138,34 @@ class _HouseCardState extends State<HouseCard> {
       );
     }
 
+    final p = context.palette;
     return Semantics(
       label:
           '${house.displayTitle}, ${house.status.label}${house.price != null ? ', ${formatPrice(house.price, house.currency)}' : ''}',
       hint: 'Opens home details',
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: kSoftShadow,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
-          child: Material(
-            color: PerchColors.surface,
-            child: InkWell(
-              onTap: onTap,
-              splashColor: PerchColors.pine.withValues(alpha: 0.07),
-              highlightColor: PerchColors.pine.withValues(alpha: 0.035),
-              child: Column(
+      child: PressableScale(
+        pressedScale: 0.98,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: p.cardShadow,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: Material(
+              color: p.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26),
+                side: BorderSide(
+                  color: p.isDark ? p.line : Colors.transparent,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                splashColor: p.pine.withValues(alpha: 0.08),
+                highlightColor: p.pine.withValues(alpha: 0.04),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
@@ -303,13 +314,13 @@ class _HouseCardState extends State<HouseCard> {
                                 house.displayTitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'Fraunces',
                                   fontSize: 23,
                                   fontWeight: FontWeight.w600,
                                   height: 1.1,
                                   letterSpacing: -0.35,
-                                  color: PerchColors.ink,
+                                  color: p.ink,
                                 ),
                               ),
                             ),
@@ -323,13 +334,13 @@ class _HouseCardState extends State<HouseCard> {
                                   children: [
                                     Text(
                                       formatPrice(house.price, house.currency),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'Fraunces',
                                         fontSize: 20,
                                         fontWeight: FontWeight.w700,
                                         height: 1.15,
                                         letterSpacing: -0.2,
-                                        color: PerchColors.pine,
+                                        color: p.pine,
                                       ),
                                     ),
                                     if (formatPriceMeta(
@@ -344,12 +355,12 @@ class _HouseCardState extends State<HouseCard> {
                                           house.areaSqft,
                                           house.currency,
                                         ),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Manrope',
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           height: 1.2,
-                                          color: PerchColors.muted,
+                                          color: p.muted,
                                         ),
                                       ),
                                     ],
@@ -363,10 +374,10 @@ class _HouseCardState extends State<HouseCard> {
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.location_on_outlined,
                                 size: 16,
-                                color: PerchColors.faint,
+                                color: p.faint,
                               ),
                               const SizedBox(width: 5),
                               Expanded(
@@ -374,12 +385,12 @@ class _HouseCardState extends State<HouseCard> {
                                   house.address.trim(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w500,
                                     height: 1.35,
-                                    color: PerchColors.muted,
+                                    color: p.muted,
                                   ),
                                 ),
                               ),
@@ -397,16 +408,15 @@ class _HouseCardState extends State<HouseCard> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: PerchColors.terracottaSoft,
+                              color: p.terracottaSoft,
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.event_available_rounded,
-                                  size: 13,
-                                  color: PerchColors.terracottaDeep,
+                                BreathingDot(
+                                  color: p.terracottaDeep,
+                                  size: 6,
                                 ),
                                 const SizedBox(width: 5),
                                 Flexible(
@@ -414,11 +424,11 @@ class _HouseCardState extends State<HouseCard> {
                                     'Visit: ${formatTourDateTime(house.tourDateTime!)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Manrope',
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: PerchColors.terracottaDeep,
+                                      color: p.terracottaDeep,
                                     ),
                                   ),
                                 ),
@@ -434,29 +444,29 @@ class _HouseCardState extends State<HouseCard> {
                       ],
                     ),
                   ),
-                  const Divider(
+                  Divider(
                     height: 1,
                     thickness: 1,
-                    color: PerchColors.line,
+                    color: p.line,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 9, 12, 9),
                     child: Row(
                       children: [
-                        const Text(
+                        Text(
                           'View details',
                           style: TextStyle(
                             fontFamily: 'Manrope',
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: PerchColors.pine,
+                            color: p.pine,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.arrow_forward_rounded,
                           size: 16,
-                          color: PerchColors.pine,
+                          color: p.pine,
                         ),
                         const Spacer(),
                         if (hasQuickActions) ...[
@@ -479,8 +489,8 @@ class _HouseCardState extends State<HouseCard> {
                               icon: Icons.chat_outlined,
                               tooltip:
                                   'WhatsApp ${house.contactName.trim().isEmpty ? 'contact' : house.contactName.trim()}',
-                              foregroundColor: const Color(0xFF1F7A4D),
-                              backgroundColor: const Color(0xFFE5F4EC),
+                              foregroundColor: p.whatsappFg,
+                              backgroundColor: p.whatsappBg,
                               onTap: () =>
                                   HouseActions.whatsapp(context, house),
                             ),
@@ -500,6 +510,7 @@ class _HouseCardState extends State<HouseCard> {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -513,25 +524,27 @@ class _SpecChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: PerchColors.cream,
+        color: p.cream,
         borderRadius: BorderRadius.circular(9),
+        border: p.isDark ? Border.all(color: p.line) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: PerchColors.pine),
+          Icon(icon, size: 14, color: p.pine),
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Manrope',
               fontSize: 12,
               fontWeight: FontWeight.w600,
               height: 1.15,
-              color: PerchColors.ink,
+              color: p.ink,
             ),
           ),
         ],
@@ -545,18 +558,19 @@ class _QuickAction extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.foregroundColor = PerchColors.pine,
-    this.backgroundColor = PerchColors.cream,
+    this.foregroundColor,
+    this.backgroundColor,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  final Color foregroundColor;
-  final Color backgroundColor;
+  final Color? foregroundColor;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Padding(
       padding: const EdgeInsets.only(left: 6),
       child: IconButton(
@@ -564,8 +578,8 @@ class _QuickAction extends StatelessWidget {
         tooltip: tooltip,
         icon: Icon(icon, size: 18),
         style: IconButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
+          backgroundColor: backgroundColor ?? p.cream,
+          foregroundColor: foregroundColor ?? p.pine,
           fixedSize: const Size(38, 38),
           minimumSize: const Size(38, 38),
           maximumSize: const Size(38, 38),
@@ -627,8 +641,9 @@ class _CardMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Material(
-      color: const Color(0xF2FFFDF9),
+      color: p.overlaySurface,
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: PopupMenuButton<HouseCardAction>(
@@ -643,18 +658,18 @@ class _CardMenu extends StatelessWidget {
           }
         },
         itemBuilder: (context) => <PopupMenuEntry<HouseCardAction>>[
-          const PopupMenuItem<HouseCardAction>(
+          PopupMenuItem<HouseCardAction>(
             value: HouseCardAction.edit,
             height: 46,
             child: Row(
               children: [
-                Icon(Icons.edit_outlined, size: 19, color: PerchColors.ink),
-                SizedBox(width: 10),
-                Text('Edit home'),
+                Icon(Icons.edit_outlined, size: 19, color: p.ink),
+                const SizedBox(width: 10),
+                const Text('Edit home'),
               ],
             ),
           ),
-          const PopupMenuItem<HouseCardAction>(
+          PopupMenuItem<HouseCardAction>(
             value: HouseCardAction.delete,
             height: 46,
             child: Row(
@@ -662,24 +677,24 @@ class _CardMenu extends StatelessWidget {
                 Icon(
                   Icons.delete_outline_rounded,
                   size: 19,
-                  color: PerchColors.danger,
+                  color: p.danger,
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Text(
                   'Delete home',
-                  style: TextStyle(color: PerchColors.danger),
+                  style: TextStyle(color: p.danger),
                 ),
               ],
             ),
           ),
         ],
-        child: const SizedBox(
+        child: SizedBox(
           width: 42,
           height: 42,
           child: Icon(
             Icons.more_horiz_rounded,
             size: 23,
-            color: PerchColors.ink,
+            color: p.ink,
           ),
         ),
       ),

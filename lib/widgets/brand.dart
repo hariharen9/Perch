@@ -30,6 +30,7 @@ class PerchWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -43,7 +44,7 @@ class PerchWordmark extends StatelessWidget {
             fontWeight: FontWeight.w700,
             height: 1.0,
             letterSpacing: -0.7,
-            color: PerchColors.pine,
+            color: p.pine,
           ),
         ),
       ],

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/formatters.dart';
@@ -17,7 +17,11 @@ const String kCreatorUrl = 'https://hariharen.space';
 
 /// Small, user-owned preferences that stick across launches.
 class PerchSettings {
-  const PerchSettings({this.currency = '₹', this.haptics = true});
+  const PerchSettings({
+    this.currency = '₹',
+    this.haptics = true,
+    this.themeMode = ThemeMode.system,
+  });
 
   /// Currency symbol used for new homes and the sample home.
   final String currency;
@@ -25,10 +29,18 @@ class PerchSettings {
   /// Subtle haptic taps on save, status changes and selections.
   final bool haptics;
 
-  PerchSettings copyWith({String? currency, bool? haptics}) {
+  /// Light, dark, or follow system appearance.
+  final ThemeMode themeMode;
+
+  PerchSettings copyWith({
+    String? currency,
+    bool? haptics,
+    ThemeMode? themeMode,
+  }) {
     return PerchSettings(
       currency: currency ?? this.currency,
       haptics: haptics ?? this.haptics,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 
@@ -36,16 +48,24 @@ class PerchSettings {
     'version': 1,
     'currency': currency,
     'haptics': haptics,
+    'themeMode': themeMode.name,
   };
 
   factory PerchSettings.fromJson(Map<String, dynamic> json) {
     final symbol = json['currency'];
     final haptic = json['haptics'];
+    final modeName = json['themeMode'];
+    final mode = switch (modeName) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
     return PerchSettings(
       currency: symbol is String && kSupportedCurrencies.contains(symbol)
           ? symbol
           : '₹',
       haptics: haptic is bool ? haptic : true,
+      themeMode: mode,
     );
   }
 }
@@ -129,6 +149,7 @@ class SettingsController extends ChangeNotifier {
   PerchSettings get settings => _settings;
   String get currency => _settings.currency;
   bool get haptics => _settings.haptics;
+  ThemeMode get themeMode => _settings.themeMode;
 
   Future<void> load() async {
     try {
@@ -151,6 +172,11 @@ class SettingsController extends ChangeNotifier {
   Future<void> setHaptics(bool enabled) async {
     if (enabled == _settings.haptics) return;
     await _commit(_settings.copyWith(haptics: enabled));
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (mode == _settings.themeMode) return;
+    await _commit(_settings.copyWith(themeMode: mode));
   }
 
   Future<void> _commit(PerchSettings next) async {

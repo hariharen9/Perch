@@ -21,6 +21,7 @@ class StatusTracker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final currentIndex = kPipelineStatuses.indexOf(status);
 
     return Column(
@@ -46,38 +47,47 @@ class StatusTracker extends StatelessWidget {
               ),
           ],
         ),
-        if (status == HouseStatus.passed)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F1EB),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.do_not_disturb_alt_rounded,
-                    size: 16,
-                    color: PerchColors.muted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Passed for now — tap any stage above to reopen.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: PerchColors.muted,
-                        height: 1.35,
-                      ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          child: status == HouseStatus.passed
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.creamDeep,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.do_not_disturb_alt_rounded,
+                          size: 16,
+                          color: p.muted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Passed for now — tap any stage above to reopen.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: p.muted,
+                                  height: 1.35,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
@@ -102,6 +112,9 @@ class _TrackerStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final statusColor = status.colorFor(p.isDark);
+    final statusSoft = status.softColorFor(p.isDark);
     final isCurrent = currentIndex == index;
     final isReached = currentIndex >= 0 && index <= currentIndex;
     final leftLineActive = !isFirst && currentIndex >= index;
@@ -117,7 +130,7 @@ class _TrackerStep extends StatelessWidget {
         child: Column(
           children: [
             SizedBox(
-              height: 38,
+              height: 40,
               child: Row(
                 children: [
                   Expanded(
@@ -126,45 +139,49 @@ class _TrackerStep extends StatelessWidget {
                       active: leftLineActive,
                     ),
                   ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isCurrent ? status.softColor : Colors.transparent,
-                    ),
-                    alignment: Alignment.center,
+                  AnimatedScale(
+                    scale: isCurrent ? 1.08 : 1.0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutBack,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOut,
-                      width: 30,
-                      height: 30,
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isReached ? status.color : PerchColors.surface,
-                        border: isReached
-                            ? null
-                            : Border.all(
-                                color: PerchColors.lineStrong,
-                                width: 1.4,
-                              ),
-                        boxShadow: isReached
-                            ? <BoxShadow>[
-                                BoxShadow(
-                                  color: status.color.withValues(alpha: 0.24),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
+                        color: isCurrent ? statusSoft : Colors.transparent,
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        status.icon,
-                        size: 15,
-                        color: isReached ? Colors.white : PerchColors.faint,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isReached ? statusColor : p.surface,
+                          border: isReached
+                              ? null
+                              : Border.all(color: p.lineStrong, width: 1.4),
+                          boxShadow: isReached
+                              ? <BoxShadow>[
+                                  BoxShadow(
+                                    color: statusColor.withValues(alpha: 0.28),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          status.icon,
+                          size: 15,
+                          color: isReached
+                              ? (p.isDark ? const Color(0xFF0E1612) : Colors.white)
+                              : p.faint,
+                        ),
                       ),
                     ),
                   ),
@@ -186,8 +203,8 @@ class _TrackerStep extends StatelessWidget {
                 height: 1.2,
                 fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                 color: isCurrent
-                    ? status.color
-                    : (isReached ? PerchColors.ink : PerchColors.faint),
+                    ? statusColor
+                    : (isReached ? p.ink : p.faint),
               ),
               child: Text(
                 status.stepLabel,
@@ -211,15 +228,16 @@ class _Connector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
       height: 3,
       margin: const EdgeInsets.symmetric(horizontal: 3),
       decoration: BoxDecoration(
         color: !visible
             ? Colors.transparent
-            : (active ? PerchColors.pine : PerchColors.line),
+            : (active ? p.pine : p.line),
         borderRadius: BorderRadius.circular(10),
       ),
     );

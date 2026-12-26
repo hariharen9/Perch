@@ -11,6 +11,7 @@ import '../utils/house_actions.dart';
 import '../utils/links.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/house_photo.dart';
+import '../widgets/motion.dart';
 import '../widgets/perch_snack_bar.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/status_tracker.dart';
@@ -149,7 +150,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     _editing = true;
     FocusScope.of(context).unfocus();
     final result = await Navigator.of(context).push<HouseFormResult>(
-      MaterialPageRoute<HouseFormResult>(
+      PerchPageRoute<HouseFormResult>(
         builder: (_) => HouseFormScreen(house: house),
       ),
     );
@@ -209,8 +210,8 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     final store = HouseStoreScope.of(context);
     final house = store.houseById(widget.houseId);
     if (house == null) {
-      return const Scaffold(
-        backgroundColor: PerchColors.cream,
+      return Scaffold(
+        backgroundColor: context.palette.cream,
         body: SizedBox.expand(),
       );
     }
@@ -226,27 +227,35 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     final listingUrl = house.listingUrl.trim();
     final hasQuickLinks = mapsUrl.isNotEmpty || listingUrl.isNotEmpty;
 
-    final lightStatusDarkNav = SystemUiOverlayStyle.light.copyWith(
+    final isDark = context.isDarkMode;
+    final lightStatusNav = SystemUiOverlayStyle.light.copyWith(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: PerchColors.cream,
-      systemNavigationBarDividerColor: PerchColors.cream,
-      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: context.palette.cream,
+      systemNavigationBarDividerColor: context.palette.cream,
+      systemNavigationBarIconBrightness: isDark
+          ? Brightness.light
+          : Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: lightStatusDarkNav,
+      value: lightStatusNav,
       child: Scaffold(
-        backgroundColor: PerchColors.cream,
+        backgroundColor: context.palette.cream,
         body: CustomScrollView(
           controller: _scrollController,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
           slivers: [
             SliverAppBar(
               pinned: true,
               stretch: true,
               expandedHeight: _expandedHeight,
               toolbarHeight: _toolbarHeight,
-              backgroundColor: PerchColors.pine,
+              backgroundColor: isDark
+                  ? const Color(0xFF142B22)
+                  : context.palette.pine,
               surfaceTintColor: Colors.transparent,
               shadowColor: Colors.transparent,
               elevation: 0,
@@ -315,14 +324,14 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                   onOpenPhoto: (index) => _openPhotoViewer(house, index),
                 ),
               ),
-              bottom: const PreferredSize(
+              bottom: PreferredSize(
                 preferredSize: Size.fromHeight(24),
                 child: SizedBox(
                   height: 24,
                   width: double.infinity,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: PerchColors.cream,
+                      color: context.palette.cream,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(28),
                       ),
@@ -333,23 +342,26 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
             ),
             SliverToBoxAdapter(
               child: Container(
-                color: PerchColors.cream,
+                color: context.palette.cream,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                child: FadeSlideIn(
+                  offsetY: 16,
+                  duration: const Duration(milliseconds: 380),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       Row(
                         children: [
                           StatusPill(status: house.status, showIcon: true),
                           const Spacer(),
                           Text(
                             'Updated ${relativeDay(house.updatedAt)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               height: 1.2,
-                              color: PerchColors.faint,
+                              color: context.palette.faint,
                             ),
                           ),
                         ],
@@ -358,13 +370,13 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                       if (house.price != null) ...[
                         Text(
                           formatPrice(house.price, house.currency),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Fraunces',
                             fontSize: 33,
                             fontWeight: FontWeight.w700,
                             height: 1.05,
                             letterSpacing: -0.6,
-                            color: PerchColors.pine,
+                            color: context.palette.pine,
                           ),
                         ),
                         if (formatPriceMeta(
@@ -385,7 +397,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: PerchColors.pineSoft,
+                                    color: context.palette.pineSoft,
                                     borderRadius: BorderRadius.circular(100),
                                   ),
                                   child: Text(
@@ -393,12 +405,12 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                                       house.price,
                                       house.currency,
                                     ),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Manrope',
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
                                       height: 1.15,
-                                      color: PerchColors.pine,
+                                      color: context.palette.pine,
                                     ),
                                   ),
                                 ),
@@ -413,12 +425,12 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                                     house.areaSqft,
                                     house.currency,
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     height: 1.2,
-                                    color: PerchColors.muted,
+                                    color: context.palette.muted,
                                   ),
                                 ),
                             ],
@@ -434,7 +446,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                           fontWeight: FontWeight.w600,
                           height: 1.08,
                           letterSpacing: -0.6,
-                          color: PerchColors.ink,
+                          color: context.palette.ink,
                         ),
                       ),
                       if (house.address.trim().isNotEmpty) ...[
@@ -442,12 +454,12 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(top: 2),
                               child: Icon(
                                 Icons.location_on_outlined,
                                 size: 17,
-                                color: PerchColors.faint,
+                                color: context.palette.faint,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -456,12 +468,12 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                                 padding: const EdgeInsets.only(top: 1),
                                 child: Text(
                                   house.address.trim(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w500,
                                     height: 1.45,
-                                    color: PerchColors.muted,
+                                    color: context.palette.muted,
                                   ),
                                 ),
                               ),
@@ -547,6 +559,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                     _MetaFooter(house: house),
                     const SizedBox(height: 26),
                   ],
+                  ),
                 ),
               ),
             ),
@@ -770,7 +783,7 @@ class _SmallIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: PerchColors.creamDeep,
+        color: context.palette.creamDeep,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -778,7 +791,7 @@ class _SmallIconButton extends StatelessWidget {
           child: SizedBox(
             width: 34,
             height: 34,
-            child: Icon(icon, size: 16, color: PerchColors.muted),
+            child: Icon(icon, size: 16, color: context.palette.muted),
           ),
         ),
       ),
@@ -808,9 +821,9 @@ class _ProgressCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PerchColors.line),
+        border: Border.all(color: context.palette.line),
         boxShadow: const <BoxShadow>[
           BoxShadow(
             color: Color(0x0A14261E),
@@ -823,7 +836,7 @@ class _ProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Your progress',
                 style: TextStyle(
                   fontFamily: 'Manrope',
@@ -831,7 +844,7 @@ class _ProgressCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   height: 1.2,
                   letterSpacing: 0.05,
-                  color: PerchColors.ink,
+                  color: context.palette.ink,
                 ),
               ),
               const Spacer(),
@@ -842,7 +855,7 @@ class _ProgressCard extends StatelessWidget {
                 child: InkWell(
                   key: const ValueKey<String>('open_status_sheet'),
                   onTap: onOpenStatusSheet,
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -854,14 +867,14 @@ class _ProgressCard extends StatelessWidget {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             height: 1.2,
-                            color: PerchColors.pine,
+                            color: context.palette.pine,
                           ),
                         ),
                         SizedBox(width: 1),
                         Icon(
                           Icons.expand_more_rounded,
                           size: 17,
-                          color: PerchColors.pine,
+                          color: context.palette.pine,
                         ),
                       ],
                     ),
@@ -894,11 +907,11 @@ class _VisitCard extends StatelessWidget {
     final hasVisit = visitAt != null;
     final isPast = hasVisit && !visitAt.isAfter(DateTime.now());
     final bg = hasVisit
-        ? (isPast ? PerchColors.creamDeep : PerchColors.terracottaSoft)
-        : PerchColors.surface;
+        ? (isPast ? context.palette.creamDeep : context.palette.terracottaSoft)
+        : context.palette.surface;
     final accent = hasVisit
-        ? (isPast ? PerchColors.muted : PerchColors.terracottaDeep)
-        : PerchColors.pine;
+        ? (isPast ? context.palette.muted : context.palette.terracottaDeep)
+        : context.palette.pine;
 
     return Material(
       color: bg,
@@ -907,7 +920,7 @@ class _VisitCard extends StatelessWidget {
         side: BorderSide(
           color: hasVisit
               ? accent.withValues(alpha: 0.22)
-              : PerchColors.line,
+              : context.palette.line,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -942,11 +955,11 @@ class _VisitCard extends StatelessWidget {
                       hasVisit
                           ? formatTourDateTime(visitAt)
                           : 'Schedule visit & reminder',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: PerchColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -958,7 +971,7 @@ class _VisitCard extends StatelessWidget {
                         fontFamily: 'Manrope',
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: hasVisit ? accent : PerchColors.muted,
+                        color: hasVisit ? accent : context.palette.muted,
                       ),
                     ),
                   ],
@@ -992,50 +1005,50 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: primary ? PerchColors.pine : PerchColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: primary
-            ? BorderSide.none
-            : const BorderSide(color: PerchColors.lineStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        splashColor: primary
-            ? Colors.white.withValues(alpha: 0.10)
-            : PerchColors.pine.withValues(alpha: 0.08),
-        child: SizedBox(
-          height: 52,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 19,
-                  color: primary ? const Color(0xFFFFFBF4) : PerchColors.pine,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                      color: primary
-                          ? const Color(0xFFFFFBF4)
-                          : PerchColors.pine,
+    final p = context.palette;
+    return PressableScale(
+      pressedScale: 0.96,
+      child: Material(
+        color: primary ? p.primaryFill : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: primary ? BorderSide.none : BorderSide(color: p.lineStrong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: primary
+              ? Colors.white.withValues(alpha: 0.12)
+              : p.pine.withValues(alpha: 0.08),
+          child: SizedBox(
+            height: 52,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 19,
+                    color: primary ? p.primaryText : p.pine,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                        color: primary ? p.primaryText : p.pine,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1076,14 +1089,14 @@ class _SpecsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
       decoration: BoxDecoration(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PerchColors.line),
+        border: Border.all(color: context.palette.line),
       ),
       child: Row(
         children: [
           for (var i = 0; i < cells.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 34, color: PerchColors.line),
+            if (i > 0) Container(width: 1, height: 34, color: context.palette.line),
             Expanded(child: cells[i]),
           ],
         ],
@@ -1111,12 +1124,12 @@ class _SpecCell extends StatelessWidget {
         Container(
           width: 32,
           height: 32,
-          decoration: const BoxDecoration(
-            color: PerchColors.cream,
+          decoration: BoxDecoration(
+            color: context.palette.cream,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
-          child: Icon(icon, size: 16, color: PerchColors.pine),
+          child: Icon(icon, size: 16, color: context.palette.pine),
         ),
         const SizedBox(width: 7),
         Flexible(
@@ -1128,13 +1141,13 @@ class _SpecCell extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Fraunces',
                   fontSize: 19,
                   fontWeight: FontWeight.w600,
                   height: 1.05,
                   letterSpacing: -0.2,
-                  color: PerchColors.ink,
+                  color: context.palette.ink,
                 ),
               ),
               const SizedBox(height: 1),
@@ -1142,12 +1155,12 @@ class _SpecCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
-                  color: PerchColors.muted,
+                  color: context.palette.muted,
                 ),
               ),
             ],
@@ -1167,13 +1180,13 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Fraunces',
         fontSize: 21,
         fontWeight: FontWeight.w600,
         height: 1.12,
         letterSpacing: -0.3,
-        color: PerchColors.ink,
+        color: context.palette.ink,
       ),
     );
   }
@@ -1190,22 +1203,22 @@ class _ChecklistCard extends StatelessWidget {
     final c = house.checklist;
     if (!c.hasAny) {
       return Material(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: PerchColors.line),
+          side: BorderSide(color: context.palette.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onEdit,
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
                 Icon(
                   Icons.fact_check_outlined,
                   size: 20,
-                  color: PerchColors.pine,
+                  color: context.palette.pine,
                 ),
                 SizedBox(width: 10),
                 Expanded(
@@ -1218,7 +1231,7 @@ class _ChecklistCard extends StatelessWidget {
                           fontFamily: 'Manrope',
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: PerchColors.ink,
+                          color: context.palette.ink,
                         ),
                       ),
                       Text(
@@ -1227,7 +1240,7 @@ class _ChecklistCard extends StatelessWidget {
                           fontFamily: 'Manrope',
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: PerchColors.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ],
@@ -1236,7 +1249,7 @@ class _ChecklistCard extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
-                  color: PerchColors.faint,
+                  color: context.palette.faint,
                 ),
               ],
             ),
@@ -1297,16 +1310,16 @@ class _ChecklistCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: PerchColors.pineSoft,
+                  color: context.palette.pineSoft,
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
                   '${c.yesCount}/${c.answeredCount} yes',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Manrope',
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
-                    color: PerchColors.pine,
+                    color: context.palette.pine,
                   ),
                 ),
               ),
@@ -1316,9 +1329,9 @@ class _ChecklistCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: PerchColors.surface,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: PerchColors.line),
+            border: Border.all(color: context.palette.line),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1330,7 +1343,7 @@ class _ChecklistCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: PerchColors.cream,
+                    color: context.palette.cream,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -1362,20 +1375,20 @@ class _ChecklistCard extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: (ratio / 100).clamp(0.0, 1.0),
                             minHeight: 6,
-                            backgroundColor: PerchColors.line,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              PerchColors.pine,
+                            backgroundColor: context.palette.line,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              context.palette.pine,
                             ),
                           ),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           '$ratio% carpet efficiency',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Manrope',
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: PerchColors.pine,
+                            color: context.palette.pine,
                           ),
                         ),
                       ],
@@ -1387,29 +1400,29 @@ class _ChecklistCard extends StatelessWidget {
                 if (chips.isNotEmpty || c.hasAreas) const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.receipt_long_outlined,
                       size: 16,
-                      color: PerchColors.muted,
+                      color: context.palette.muted,
                     ),
                     const SizedBox(width: 7),
-                    const Text(
+                    Text(
                       'Maintenance',
                       style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: PerchColors.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                     const Spacer(),
                     Text(
                       '${formatPrice(c.monthlyMaintenance, house.currency)}/mo',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: PerchColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                   ],
@@ -1437,14 +1450,14 @@ class _ChecklistChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = switch (state) {
-      true => PerchColors.pineSoft,
-      false => PerchColors.dangerSoft,
-      null => PerchColors.terracottaSoft,
+      true => context.palette.pineSoft,
+      false => context.palette.dangerSoft,
+      null => context.palette.terracottaSoft,
     };
     final fg = switch (state) {
-      true => PerchColors.pine,
-      false => PerchColors.danger,
-      null => PerchColors.terracottaDeep,
+      true => context.palette.pine,
+      false => context.palette.danger,
+      null => context.palette.terracottaDeep,
     };
     final glyph = switch (state) {
       true => Icons.check_rounded,
@@ -1497,21 +1510,21 @@ class _AreaStat extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Manrope',
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: PerchColors.muted,
+            color: context.palette.muted,
           ),
         ),
         const SizedBox(height: 1),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Manrope',
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
-            color: PerchColors.ink,
+            color: context.palette.ink,
           ),
         ),
       ],
@@ -1537,9 +1550,9 @@ class _ContactCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PerchColors.line),
+        border: Border.all(color: context.palette.line),
         boxShadow: const <BoxShadow>[
           BoxShadow(
             color: Color(0x0A14261E),
@@ -1556,26 +1569,26 @@ class _ContactCard extends StatelessWidget {
               Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(
-                  color: PerchColors.pineSoft,
+                decoration: BoxDecoration(
+                  color: context.palette.pineSoft,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: initials.isNotEmpty
                     ? Text(
                         initials,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Fraunces',
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                           height: 1.1,
-                          color: PerchColors.pine,
+                          color: context.palette.pine,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.person_outline_rounded,
                         size: 23,
-                        color: PerchColors.pine,
+                        color: context.palette.pine,
                       ),
               ),
               const SizedBox(width: 12),
@@ -1585,24 +1598,24 @@ class _ContactCard extends StatelessWidget {
                   children: [
                     Text(
                       name.isNotEmpty ? name : 'Your contact',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                         height: 1.25,
-                        color: PerchColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                     if (role.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         role,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Manrope',
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                           height: 1.35,
-                          color: PerchColors.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ],
@@ -1639,8 +1652,8 @@ class _ContactCard extends StatelessWidget {
                       icon: Icons.chat_outlined,
                       label: 'WhatsApp',
                       primary: false,
-                      tint: const Color(0xFF1F7A4D),
-                      background: const Color(0xFFE5F4EC),
+                      tint: context.palette.whatsappFg,
+                      background: context.palette.whatsappBg,
                       onTap: () => HouseActions.whatsapp(context, house),
                     ),
                   ),
@@ -1677,18 +1690,18 @@ class _ContactInfoRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 16, color: PerchColors.faint),
+          child: Icon(icon, size: 16, color: context.palette.faint),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Manrope',
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
               height: 1.4,
-              color: PerchColors.ink,
+              color: context.palette.ink,
             ),
           ),
         ),
@@ -1716,9 +1729,9 @@ class _ContactAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = tint ?? PerchColors.pine;
+    final fg = tint ?? context.palette.pine;
     final bg =
-        background ?? (primary ? PerchColors.pineSoft : PerchColors.surface);
+        background ?? (primary ? context.palette.pineSoft : context.palette.surface);
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
@@ -1726,7 +1739,7 @@ class _ContactAction extends StatelessWidget {
         side: BorderSide(
           color: background != null
               ? background!
-              : (primary ? PerchColors.pineSoft : PerchColors.lineStrong),
+              : (primary ? context.palette.pineSoft : context.palette.lineStrong),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1773,9 +1786,9 @@ class _NotesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: PerchColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PerchColors.line),
+        border: Border.all(color: context.palette.line),
       ),
       child: Stack(
         children: [
@@ -1786,7 +1799,7 @@ class _NotesCard extends StatelessWidget {
             child: Container(
               width: 3,
               decoration: BoxDecoration(
-                color: PerchColors.terracotta.withValues(alpha: 0.72),
+                color: context.palette.terracotta.withValues(alpha: 0.72),
                 borderRadius: const BorderRadius.horizontal(
                   right: Radius.circular(10),
                 ),
@@ -1797,12 +1810,12 @@ class _NotesCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(19, 16, 16, 16),
             child: Text(
               notes,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Manrope',
                 fontSize: 14.5,
                 fontWeight: FontWeight.w500,
                 height: 1.58,
-                color: PerchColors.ink,
+                color: context.palette.ink,
               ),
             ),
           ),
@@ -1825,12 +1838,12 @@ class _MetaFooter extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 1),
               child: Icon(
                 Icons.schedule_rounded,
                 size: 14,
-                color: PerchColors.faint,
+                color: context.palette.faint,
               ),
             ),
             const SizedBox(width: 5),
@@ -1838,25 +1851,25 @@ class _MetaFooter extends StatelessWidget {
               child: Text(
                 'Added ${formatDate(house.createdAt)} · Updated ${relativeDay(house.updatedAt)}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   height: 1.4,
-                  color: PerchColors.faint,
+                  color: context.palette.faint,
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 7),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               Icons.lock_outline_rounded,
               size: 13,
-              color: PerchColors.faint,
+              color: context.palette.faint,
             ),
             SizedBox(width: 4),
             Text(
@@ -1866,7 +1879,7 @@ class _MetaFooter extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
                 height: 1.3,
-                color: PerchColors.faint,
+                color: context.palette.faint,
               ),
             ),
           ],
@@ -1891,8 +1904,8 @@ class _StatusSheet extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
-        decoration: const BoxDecoration(
-          color: PerchColors.cream,
+        decoration: BoxDecoration(
+          color: context.palette.cream,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
@@ -1911,7 +1924,7 @@ class _StatusSheet extends StatelessWidget {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: PerchColors.lineStrong,
+                          color: context.palette.lineStrong,
                           borderRadius: BorderRadius.circular(100),
                         ),
                       ),
@@ -1919,7 +1932,7 @@ class _StatusSheet extends StatelessWidget {
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Where do things stand?',
                             style: TextStyle(
@@ -1928,7 +1941,7 @@ class _StatusSheet extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                               height: 1.1,
                               letterSpacing: -0.4,
-                              color: PerchColors.ink,
+                              color: context.palette.ink,
                             ),
                           ),
                         ),
@@ -1937,7 +1950,7 @@ class _StatusSheet extends StatelessWidget {
                           tooltip: 'Close',
                           icon: const Icon(Icons.close_rounded, size: 22),
                           style: IconButton.styleFrom(
-                            backgroundColor: PerchColors.creamDeep,
+                            backgroundColor: context.palette.creamDeep,
                             fixedSize: const Size(38, 38),
                             minimumSize: const Size(38, 38),
                             maximumSize: const Size(38, 38),
@@ -1947,14 +1960,14 @@ class _StatusSheet extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Move this home along as you learn more. You can always change it back.',
                       style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         height: 1.45,
-                        color: PerchColors.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -2011,14 +2024,15 @@ class _StatusSheetOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final statusColor = status.colorFor(p.isDark);
+    final statusSoft = status.softColorFor(p.isDark);
     return Material(
-      color: selected ? status.softColor : PerchColors.surface,
+      color: selected ? statusSoft : p.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: selected
-              ? status.color.withValues(alpha: 0.4)
-              : PerchColors.line,
+          color: selected ? statusColor.withValues(alpha: 0.42) : p.line,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -2032,14 +2046,16 @@ class _StatusSheetOption extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: selected ? status.color : status.softColor,
+                  color: selected ? statusColor : statusSoft,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   status.icon,
                   size: 19,
-                  color: selected ? Colors.white : status.color,
+                  color: selected
+                      ? (p.isDark ? const Color(0xFF0E1612) : Colors.white)
+                      : statusColor,
                 ),
               ),
               const SizedBox(width: 12),
@@ -2049,23 +2065,23 @@ class _StatusSheetOption extends StatelessWidget {
                   children: [
                     Text(
                       status.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
-                        color: PerchColors.ink,
+                        color: p.ink,
                       ),
                     ),
                     const SizedBox(height: 1),
                     Text(
                       status.blurb,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         height: 1.3,
-                        color: PerchColors.muted,
+                        color: p.muted,
                       ),
                     ),
                   ],
@@ -2076,14 +2092,14 @@ class _StatusSheetOption extends StatelessWidget {
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(
-                    color: status.color,
+                    color: statusColor,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.check_rounded,
                     size: 15,
-                    color: Colors.white,
+                    color: p.isDark ? const Color(0xFF0E1612) : Colors.white,
                   ),
                 ),
             ],

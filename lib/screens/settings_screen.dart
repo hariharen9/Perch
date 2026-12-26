@@ -13,6 +13,7 @@ import '../theme/perch_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/haptics.dart';
 import '../widgets/brand.dart';
+import '../widgets/motion.dart';
 import '../widgets/perch_snack_bar.dart';
 
 /// Everything adjustable in Perch, plus the small "about" details. Every
@@ -84,6 +85,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (value) PerchHaptics.selectionClick();
     } catch (_) {
       _showError('Couldn\'t save that preference. Please try again.');
+    }
+  }
+
+  Future<void> _setThemeMode(ThemeMode mode) async {
+    final controller = SettingsScope.read(context);
+    PerchHaptics.selectionClick();
+    try {
+      await controller.setThemeMode(mode);
+    } catch (_) {
+      _showError('Couldn\'t save appearance preference. Please try again.');
     }
   }
 
@@ -287,15 +298,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final settings = SettingsScope.of(context);
     final store = HouseStoreScope.of(context);
     final houseCount = store.houses.length;
     final currency = settings.currency;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: kDarkSystemBars,
+      value: p.systemBars,
       child: Scaffold(
-        backgroundColor: PerchColors.cream,
+        backgroundColor: p.cream,
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -310,7 +322,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       tooltip: 'Back',
                       onTap: () => Navigator.of(context).maybePop(),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Settings',
                         textAlign: TextAlign.center,
@@ -319,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 16.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.1,
-                          color: PerchColors.ink,
+                          color: p.ink,
                         ),
                       ),
                     ),
@@ -329,243 +341,320 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Expanded(
                 child: ListView(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 36),
                   children: [
-                    const Text(
-                      'Make Perch\nyour own.',
-                      style: TextStyle(
-                        fontFamily: 'Fraunces',
-                        fontSize: 34,
-                        fontWeight: FontWeight.w600,
-                        height: 1.04,
-                        letterSpacing: -0.9,
-                        color: PerchColors.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'A few defaults for how you hunt — they stick for every '
-                      'home you save.',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5,
-                        color: PerchColors.muted,
+                    FadeSlideIn(
+                      offsetY: 12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Make Perch\nyour own.',
+                            style: TextStyle(
+                              fontFamily: 'Fraunces',
+                              fontSize: 34,
+                              fontWeight: FontWeight.w600,
+                              height: 1.04,
+                              letterSpacing: -0.9,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'A few defaults for how you hunt — they stick for every '
+                            'home you save.',
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              height: 1.5,
+                              color: p.muted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const _SectionLabel('PREFERENCES'),
-                    _SettingsCard(
-                      children: [
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_currency'),
-                          icon: Icons.payments_outlined,
-                          title: 'Currency for new homes',
-                          subtitle: 'Used on new homes and the sample home.',
-                          onTap: _pickCurrency,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 60),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionLabel('APPEARANCE'),
+                          _ThemeSegmentedCard(
+                            selected: settings.themeMode,
+                            onSelected: _setThemeMode,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 110),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionLabel('PREFERENCES'),
+                          _SettingsCard(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
+                              _SettingsTile(
+                                key: const ValueKey<String>(
+                                  'settings_currency',
                                 ),
-                                decoration: BoxDecoration(
-                                  color: PerchColors.pineSoft,
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Text(
-                                  '$currency ${_currencyCode(currency)}'.trim(),
-                                  style: const TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.15,
-                                    color: PerchColors.pine,
-                                  ),
+                                icon: Icons.payments_outlined,
+                                title: 'Currency for new homes',
+                                subtitle:
+                                    'Used on new homes and the sample home.',
+                                onTap: _pickCurrency,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.pineSoft,
+                                        borderRadius: BorderRadius.circular(
+                                          100,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '$currency ${_currencyCode(currency)}'
+                                            .trim(),
+                                        style: TextStyle(
+                                          fontFamily: 'Manrope',
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.15,
+                                          color: p.pine,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 22,
+                                      color: p.faint,
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 22,
-                                color: PerchColors.faint,
+                              const _TileDivider(),
+                              _SettingsTile(
+                                key: const ValueKey<String>('settings_haptics'),
+                                icon: Icons.touch_app_outlined,
+                                title: 'Haptic feedback',
+                                subtitle:
+                                    'Gentle taps when you save or change stage.',
+                                onTap: () => _setHaptics(!settings.haptics),
+                                trailing: Switch(
+                                  value: settings.haptics,
+                                  onChanged: _setHaptics,
+                                  thumbColor:
+                                      WidgetStateProperty.resolveWith<Color?>(
+                                        (states) =>
+                                            states.contains(
+                                              WidgetState.selected,
+                                            )
+                                            ? Colors.white
+                                            : null,
+                                      ),
+                                  trackColor:
+                                      WidgetStateProperty.resolveWith<Color?>(
+                                        (states) =>
+                                            states.contains(
+                                              WidgetState.selected,
+                                            )
+                                            ? p.primaryFill
+                                            : null,
+                                      ),
+                                  trackOutlineColor:
+                                      WidgetStateProperty.resolveWith<Color?>(
+                                        (states) =>
+                                            states.contains(
+                                              WidgetState.selected,
+                                            )
+                                            ? p.primaryFill
+                                            : p.lineStrong,
+                                      ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                        const _TileDivider(),
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_haptics'),
-                          icon: Icons.touch_app_outlined,
-                          title: 'Haptic feedback',
-                          subtitle: 'Gentle taps when you save or change stage.',
-                          onTap: () => _setHaptics(!settings.haptics),
-                          trailing: Switch(
-                            value: settings.haptics,
-                            onChanged: _setHaptics,
-                            thumbColor: WidgetStateProperty.resolveWith<Color?>(
-                              (states) => states.contains(WidgetState.selected)
-                                  ? Colors.white
-                                  : null,
-                            ),
-                            trackColor: WidgetStateProperty.resolveWith<Color?>(
-                              (states) => states.contains(WidgetState.selected)
-                                  ? PerchColors.pine
-                                  : null,
-                            ),
-                            trackOutlineColor:
-                                WidgetStateProperty.resolveWith<Color?>(
-                                  (states) =>
-                                      states.contains(WidgetState.selected)
-                                      ? PerchColors.pine
-                                      : PerchColors.lineStrong,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 160),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionLabel('YOUR HOMES'),
+                          _SettingsCard(
+                            children: [
+                              _SettingsTile(
+                                key: const ValueKey<String>('settings_sample'),
+                                icon: Icons.auto_awesome_outlined,
+                                iconColor: p.terracottaDeep,
+                                iconBackground: p.terracottaSoft,
+                                title: 'Add the sample home',
+                                subtitle:
+                                    'Mango Tree Villa — an Indian example to explore.',
+                                onTap: _addingSample ? null : _addSampleHome,
+                                trailing: _addingSample
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.add_circle_outline_rounded,
+                                        size: 22,
+                                        color: p.pine,
+                                      ),
+                              ),
+                              const _TileDivider(),
+                              _SettingsTile(
+                                key: const ValueKey<String>(
+                                  'settings_delete_all',
                                 ),
+                                icon: Icons.delete_sweep_outlined,
+                                iconColor: p.danger,
+                                iconBackground: p.dangerSoft,
+                                title: 'Delete all homes',
+                                titleColor: houseCount == 0
+                                    ? p.faint
+                                    : p.danger,
+                                subtitle: houseCount == 0
+                                    ? 'Nothing saved yet.'
+                                    : 'Removes $houseCount '
+                                          '${pluralize(houseCount, 'home')} and their '
+                                          'photos from this device.',
+                                onTap: houseCount == 0 || _clearingAll
+                                    ? null
+                                    : () => _deleteAllHomes(houseCount),
+                                trailing: _clearingAll
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: p.danger,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 22,
+                                        color: houseCount == 0
+                                            ? p.line
+                                            : p.faint,
+                                      ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 22),
-                    const _SectionLabel('YOUR HOMES'),
-                    _SettingsCard(
-                      children: [
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_sample'),
-                          icon: Icons.auto_awesome_outlined,
-                          iconColor: PerchColors.terracottaDeep,
-                          iconBackground: PerchColors.terracottaSoft,
-                          title: 'Add the sample home',
-                          subtitle:
-                              'Mango Tree Villa — an Indian example to explore.',
-                          onTap: _addingSample ? null : _addSampleHome,
-                          trailing: _addingSample
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.add_circle_outline_rounded,
-                                  size: 22,
-                                  color: PerchColors.pine,
-                                ),
-                        ),
-                        const _TileDivider(),
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_delete_all'),
-                          icon: Icons.delete_sweep_outlined,
-                          iconColor: PerchColors.danger,
-                          iconBackground: PerchColors.dangerSoft,
-                          title: 'Delete all homes',
-                          titleColor: houseCount == 0
-                              ? PerchColors.faint
-                              : PerchColors.danger,
-                          subtitle: houseCount == 0
-                              ? 'Nothing saved yet.'
-                              : 'Removes $houseCount '
-                                    '${pluralize(houseCount, 'home')} and their '
-                                    'photos from this device.',
-                          onTap: houseCount == 0 || _clearingAll
-                              ? null
-                              : () => _deleteAllHomes(houseCount),
-                          trailing: _clearingAll
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: PerchColors.danger,
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 22,
-                                  color: houseCount == 0
-                                      ? PerchColors.line
-                                      : PerchColors.faint,
-                                ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    const _SectionLabel('BACKUP & RESTORE'),
-                    _SettingsCard(
-                      children: [
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_export'),
-                          icon: Icons.ios_share_rounded,
-                          title: 'Export backup',
-                          subtitle: houseCount == 0
-                              ? 'Save a home first to create a backup.'
-                              : '$houseCount ${pluralize(houseCount, 'home')} · '
-                                    '${BackupService.countLocalPhotos(store.houses)} '
-                                    '${pluralize(BackupService.countLocalPhotos(store.houses), 'photo')} (ZIP)',
-                          onTap: _exportingBackup ? null : _exportBackup,
-                          trailing: _exportingBackup
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 22,
-                                  color: PerchColors.faint,
-                                ),
-                        ),
-                        const _TileDivider(),
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_restore'),
-                          icon: Icons.restore_rounded,
-                          title: 'Restore from backup',
-                          subtitle: 'Import a Perch .zip (with photos) or .json.',
-                          onTap: _restoringBackup ? null : _restoreBackup,
-                          trailing: _restoringBackup
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 22,
-                                  color: PerchColors.faint,
-                                ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    const _SectionLabel('ABOUT'),
-                    _SettingsCard(
-                      children: [
-                        _SettingsTile(
-                          key: const ValueKey<String>('settings_creator'),
-                          icon: Icons.person_outline_rounded,
-                          title: 'Made by $kCreatorName',
-                          subtitle: 'hariharen.space',
-                          onTap: _openCreator,
-                          trailing: const Icon(
-                            Icons.open_in_new_rounded,
-                            size: 19,
-                            color: PerchColors.pine,
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 210),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionLabel('BACKUP & RESTORE'),
+                          _SettingsCard(
+                            children: [
+                              _SettingsTile(
+                                key: const ValueKey<String>('settings_export'),
+                                icon: Icons.ios_share_rounded,
+                                title: 'Export backup',
+                                subtitle: houseCount == 0
+                                    ? 'Save a home first to create a backup.'
+                                    : '$houseCount ${pluralize(houseCount, 'home')} · '
+                                          '${BackupService.countLocalPhotos(store.houses)} '
+                                          '${pluralize(BackupService.countLocalPhotos(store.houses), 'photo')} (ZIP)',
+                                onTap: _exportingBackup ? null : _exportBackup,
+                                trailing: _exportingBackup
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 22,
+                                        color: p.faint,
+                                      ),
+                              ),
+                              const _TileDivider(),
+                              _SettingsTile(
+                                key: const ValueKey<String>('settings_restore'),
+                                icon: Icons.restore_rounded,
+                                title: 'Restore from backup',
+                                subtitle:
+                                    'Import a Perch .zip (with photos) or .json.',
+                                onTap: _restoringBackup ? null : _restoreBackup,
+                                trailing: _restoringBackup
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 22,
+                                        color: p.faint,
+                                      ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const _TileDivider(),
-                        const _SettingsTile(
-                          icon: Icons.lock_outline_rounded,
-                          title: 'Version $kPerchVersion',
-                          subtitle:
-                              'Offline-first · No account · No tracking',
-                        ),
-                      ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 260),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionLabel('ABOUT'),
+                          _SettingsCard(
+                            children: [
+                              _SettingsTile(
+                                key: const ValueKey<String>('settings_creator'),
+                                icon: Icons.person_outline_rounded,
+                                title: 'Made by $kCreatorName',
+                                subtitle: 'hariharen.space',
+                                onTap: _openCreator,
+                                trailing: Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 19,
+                                  color: p.pine,
+                                ),
+                              ),
+                              const _TileDivider(),
+                              const _SettingsTile(
+                                icon: Icons.lock_outline_rounded,
+                                title: 'Version $kPerchVersion',
+                                subtitle:
+                                    'Offline-first · No account · No tracking',
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 24),
                     Row(
@@ -577,19 +666,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Text(
                             'Your homes and photos stay on this device.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               height: 1.4,
-                              color: PerchColors.muted,
+                              color: p.muted,
                             ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Crafted in India · © 2026 $kCreatorName',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -597,7 +686,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         height: 1.4,
-                        color: PerchColors.faint,
+                        color: p.faint,
                       ),
                     ),
                   ],
@@ -606,6 +695,108 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ThemeSegmentedCard extends StatelessWidget {
+  const _ThemeSegmentedCard({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final ThemeMode selected;
+  final ValueChanged<ThemeMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    const modes = <(ThemeMode, String, IconData)>[
+      (ThemeMode.system, 'System', Icons.brightness_auto_rounded),
+      (ThemeMode.light, 'Light', Icons.light_mode_rounded),
+      (ThemeMode.dark, 'Dark', Icons.dark_mode_rounded),
+    ];
+    final selectedIndex = modes.indexWhere((m) => m.$1 == selected);
+
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.line),
+        boxShadow: p.isDark
+            ? const <BoxShadow>[]
+            : const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x0D14261E),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / modes.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                left: segmentWidth * (selectedIndex < 0 ? 0 : selectedIndex),
+                top: 0,
+                bottom: 0,
+                width: segmentWidth,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: p.pineSoft,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: p.pine.withValues(alpha: 0.25)),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final (mode, label, icon) in modes)
+                    Expanded(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: () => onSelected(mode),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  icon,
+                                  size: 16,
+                                  color: mode == selected ? p.pine : p.muted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 13,
+                                    fontWeight: mode == selected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: mode == selected ? p.pine : p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -625,22 +816,26 @@ class _TopBarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Tooltip(
       message: tooltip,
       child: Semantics(
         button: true,
         label: tooltip,
-        child: Material(
-          color: PerchColors.surface,
-          shape: const CircleBorder(side: BorderSide(color: PerchColors.line)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Icon(icon, size: 21, color: PerchColors.ink),
+        child: PressableScale(
+          pressedScale: 0.92,
+          child: Material(
+            color: p.surface,
+            shape: CircleBorder(side: BorderSide(color: p.line)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: Icon(icon, size: 21, color: p.ink),
+              ),
             ),
           ),
         ),
@@ -656,17 +851,18 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 9),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Manrope',
           fontSize: 11.5,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.9,
           height: 1.2,
-          color: PerchColors.muted,
+          color: p.muted,
         ),
       ),
     );
@@ -680,22 +876,25 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x0D14261E),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
+        boxShadow: p.isDark
+            ? const <BoxShadow>[]
+            : const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x0D14261E),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: Material(
-        color: PerchColors.surface,
+        color: p.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: PerchColors.line),
+          side: BorderSide(color: p.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
@@ -709,12 +908,12 @@ class _TileDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(
+    return Divider(
       height: 1,
       thickness: 1,
       indent: 68,
       endIndent: 16,
-      color: PerchColors.line,
+      color: context.palette.line,
     );
   }
 }
@@ -727,9 +926,9 @@ class _SettingsTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
-    this.iconColor = PerchColors.pine,
-    this.iconBackground = PerchColors.pineSoft,
-    this.titleColor = PerchColors.ink,
+    this.iconColor,
+    this.iconBackground,
+    this.titleColor,
   });
 
   final IconData icon;
@@ -737,16 +936,17 @@ class _SettingsTile extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
-  final Color iconColor;
-  final Color iconBackground;
-  final Color titleColor;
+  final Color? iconColor;
+  final Color? iconBackground;
+  final Color? titleColor;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return InkWell(
       onTap: onTap,
-      splashColor: PerchColors.pine.withValues(alpha: 0.06),
-      highlightColor: PerchColors.pine.withValues(alpha: 0.03),
+      splashColor: p.pine.withValues(alpha: 0.08),
+      highlightColor: p.pine.withValues(alpha: 0.04),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
         child: Row(
@@ -755,11 +955,11 @@ class _SettingsTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: iconBackground,
+                color: iconBackground ?? p.pineSoft,
                 borderRadius: BorderRadius.circular(13),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: 20, color: iconColor),
+              child: Icon(icon, size: 20, color: iconColor ?? p.pine),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -775,19 +975,19 @@ class _SettingsTile extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       height: 1.3,
                       letterSpacing: -0.1,
-                      color: titleColor,
+                      color: titleColor ?? p.ink,
                     ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Manrope',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                         height: 1.4,
-                        color: PerchColors.muted,
+                        color: p.muted,
                       ),
                     ),
                   ],
@@ -811,12 +1011,14 @@ class _CurrencySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return SafeArea(
       top: false,
       child: Container(
-        decoration: const BoxDecoration(
-          color: PerchColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: p.isDark ? Border(top: BorderSide(color: p.line)) : null,
         ),
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: Column(
@@ -828,13 +1030,13 @@ class _CurrencySheet extends StatelessWidget {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: PerchColors.lineStrong,
+                  color: p.lineStrong,
                   borderRadius: BorderRadius.circular(100),
                 ),
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'Default currency',
               style: TextStyle(
                 fontFamily: 'Fraunces',
@@ -842,11 +1044,11 @@ class _CurrencySheet extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 height: 1.1,
                 letterSpacing: -0.4,
-                color: PerchColors.ink,
+                color: p.ink,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Applied to new homes and the sample home. Each saved home keeps '
               'its own currency.',
               style: TextStyle(
@@ -854,7 +1056,7 @@ class _CurrencySheet extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 height: 1.45,
-                color: PerchColors.muted,
+                color: p.muted,
               ),
             ),
             const SizedBox(height: 16),
@@ -889,12 +1091,13 @@ class _CurrencyOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Material(
-      color: selected ? PerchColors.pineSoft : PerchColors.cream,
+      color: selected ? p.pineSoft : p.cream,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: selected ? PerchColors.pine : PerchColors.line,
+          color: selected ? p.pine : p.line,
           width: selected ? 1.4 : 1,
         ),
       ),
@@ -909,19 +1112,19 @@ class _CurrencyOption extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: PerchColors.surface,
+                  color: p.surface,
                   shape: BoxShape.circle,
-                  border: Border.all(color: PerchColors.line),
+                  border: Border.all(color: p.line),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   symbol,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Fraunces',
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     height: 1.1,
-                    color: PerchColors.pine,
+                    color: p.pine,
                   ),
                 ),
               ),
@@ -929,20 +1132,20 @@ class _CurrencyOption extends StatelessWidget {
               Expanded(
                 child: Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Manrope',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     height: 1.3,
-                    color: PerchColors.ink,
+                    color: p.ink,
                   ),
                 ),
               ),
               if (selected)
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 21,
-                  color: PerchColors.pine,
+                  color: p.pine,
                 ),
             ],
           ),
@@ -965,15 +1168,17 @@ class _RestoreSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final exported = backup.exportedAt != null
         ? 'Exported ${formatDate(backup.exportedAt!)}'
         : 'Legacy JSON backup';
     return SafeArea(
       top: false,
       child: Container(
-        decoration: const BoxDecoration(
-          color: PerchColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: p.isDark ? Border(top: BorderSide(color: p.line)) : null,
         ),
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: Column(
@@ -985,13 +1190,13 @@ class _RestoreSheet extends StatelessWidget {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: PerchColors.lineStrong,
+                  color: p.lineStrong,
                   borderRadius: BorderRadius.circular(100),
                 ),
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'Restore backup?',
               style: TextStyle(
                 fontFamily: 'Fraunces',
@@ -999,15 +1204,16 @@ class _RestoreSheet extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 height: 1.1,
                 letterSpacing: -0.4,
-                color: PerchColors.ink,
+                color: p.ink,
               ),
             ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                color: PerchColors.cream,
+                color: p.cream,
                 borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: p.line),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1015,11 +1221,11 @@ class _RestoreSheet extends StatelessWidget {
                   Text(
                     '${backup.houses.length} ${pluralize(backup.houses.length, 'home')} · '
                     '${backup.photoCount} ${pluralize(backup.photoCount, 'photo')}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: PerchColors.ink,
+                      color: p.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -1027,11 +1233,11 @@ class _RestoreSheet extends StatelessWidget {
                     duplicateCount > 0
                         ? '$exported · $duplicateCount already on this device'
                         : exported,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: PerchColors.muted,
+                      color: p.muted,
                     ),
                   ),
                 ],
@@ -1052,10 +1258,8 @@ class _RestoreSheet extends StatelessWidget {
                 icon: const Icon(Icons.swap_horiz_rounded, size: 19),
                 label: const Text('Replace all current homes'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: PerchColors.danger,
-                  side: BorderSide(
-                    color: PerchColors.danger.withValues(alpha: 0.35),
-                  ),
+                  foregroundColor: p.danger,
+                  side: BorderSide(color: p.danger.withValues(alpha: 0.35)),
                 ),
               ),
             ],
