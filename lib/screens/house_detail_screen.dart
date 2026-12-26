@@ -325,7 +325,64 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                             color: PerchColors.pine,
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        if (formatPriceMeta(
+                          house.price,
+                          house.areaSqft,
+                          house.currency,
+                        ).isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (house.price! >= 1000)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: PerchColors.pineSoft,
+                                    borderRadius: BorderRadius.circular(100),
+                                  ),
+                                  child: Text(
+                                    formatPriceShort(
+                                      house.price,
+                                      house.currency,
+                                    ),
+                                    style: const TextStyle(
+                                      fontFamily: 'Manrope',
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15,
+                                      color: PerchColors.pine,
+                                    ),
+                                  ),
+                                ),
+                              if (formatPricePerSqft(
+                                house.price,
+                                house.areaSqft,
+                                house.currency,
+                              ).isNotEmpty)
+                                Text(
+                                  formatPricePerSqft(
+                                    house.price,
+                                    house.areaSqft,
+                                    house.currency,
+                                  ),
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                    color: PerchColors.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 9),
                       ],
                       Text(
                         house.displayTitle,

@@ -82,6 +82,69 @@ String formatPrice(int? price, String currency) {
   return '$currency${groupDigits(price.toString(), indian: currency == '₹')}';
 }
 
+/// Strips trailing decimal zeros: "1.50" -> "1.5", "2.00" -> "2".
+String _trimDecimal(num value, {int maxDecimals = 2}) {
+  var text = value.toStringAsFixed(maxDecimals);
+  text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  return text;
+}
+
+/// Compact, scannable price shorthand.
+/// Rupees use Cr / L / K (e.g. `₹1.25 Cr`, `₹85 L`, `₹45 K`).
+/// Other currencies use M / K (e.g. `$685K`, `$1.2M`).
+String formatPriceShort(int? price, String currency) {
+  if (price == null || price <= 0) return '';
+  if (currency == '₹') {
+    if (price >= 10000000) {
+      return '₹${_trimDecimal(price / 10000000, maxDecimals: 2)} Cr';
+    }
+    if (price >= 100000) {
+      return '₹${_trimDecimal(price / 100000, maxDecimals: 2)} L';
+    }
+    if (price >= 1000) {
+      return '₹${_trimDecimal(price / 1000, maxDecimals: 1)} K';
+    }
+    return '₹$price';
+  }
+  if (price >= 1000000) {
+    return '$currency${_trimDecimal(price / 1000000, maxDecimals: 2)}M';
+  }
+  if (price >= 1000) {
+    return '$currency${_trimDecimal(price / 1000, maxDecimals: 1)}K';
+  }
+  return '$currency$price';
+}
+
+/// Whole-unit price per square foot, or null when either value is missing.
+int? pricePerSqft(int? price, int? areaSqft) {
+  if (price == null || areaSqft == null || price <= 0 || areaSqft <= 0) {
+    return null;
+  }
+  return (price / areaSqft).round();
+}
+
+/// Formatted rate per square foot (e.g. `₹7,267/sq ft`).
+String formatPricePerSqft(int? price, int? areaSqft, String currency) {
+  final rate = pricePerSqft(price, areaSqft);
+  if (rate == null) return '';
+  return '$currency${groupDigits(rate.toString(), indian: currency == '₹')}/sq ft';
+}
+
+/// Combined shorthand and per-sq-ft subtitle (e.g. `₹1.25 Cr · ₹7,267/sq ft`).
+/// Omits shorthand when the full price is already very short (< 1,000).
+String formatPriceMeta(int? price, int? areaSqft, String currency) {
+  if (price == null || price <= 0) return '';
+  final parts = <String>[];
+  if (price >= 1000) {
+    parts.add(formatPriceShort(price, currency));
+  }
+  final rate = formatPricePerSqft(price, areaSqft, currency);
+  if (rate.isNotEmpty) {
+    parts.add(rate);
+  }
+  return parts.join(' · ');
+}
+
 /// 2 -> "2", 1.5 -> "1.5", 1.50 -> "1.5"
 String formatSpecNumber(num value) {
   if (value == value.roundToDouble()) return value.toInt().toString();

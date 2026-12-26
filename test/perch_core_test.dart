@@ -91,7 +91,7 @@ void main() {
       expect(restored.areaSqft, 1300);
       expect(restored.status, HouseStatus.saved);
       expect(restored.photos, <String>['a.jpg', 'b.jpg']);
-      expect(restored.currency, r'$');
+      expect(restored.currency, '₹');
       expect(restored.createdAt, isA<DateTime>());
       expect(restored.updatedAt, restored.createdAt);
     });
@@ -149,8 +149,8 @@ void main() {
       expect(defaultCurrencyForLocale('gb'), '£');
       expect(defaultCurrencyForLocale('DE'), '€');
       expect(defaultCurrencyForLocale('US'), r'$');
-      expect(defaultCurrencyForLocale(null), r'$');
-      expect(kSupportedCurrencies, <String>[r'$', '₹', '€', '£']);
+      expect(defaultCurrencyForLocale(null), '₹');
+      expect(kSupportedCurrencies, <String>['₹', r'$', '€', '£']);
     });
 
     test('digit grouping handles western and Indian styles', () {
@@ -170,6 +170,31 @@ void main() {
       expect(formatPrice(625000, '€'), '€625,000');
       expect(formatPrice(565000, '£'), '£565,000');
       expect(formatPrice(null, r'$'), '');
+    });
+
+    test('price shorthand and price per sq ft format cleanly', () {
+      expect(formatPriceShort(12500000, '₹'), '₹1.25 Cr');
+      expect(formatPriceShort(10000000, '₹'), '₹1 Cr');
+      expect(formatPriceShort(8500000, '₹'), '₹85 L');
+      expect(formatPriceShort(8550000, '₹'), '₹85.5 L');
+      expect(formatPriceShort(45000, '₹'), '₹45 K');
+      expect(formatPriceShort(950, '₹'), '₹950');
+      expect(formatPriceShort(685000, r'$'), r'$685K');
+      expect(formatPriceShort(1250000, r'$'), r'$1.25M');
+      expect(formatPriceShort(null, '₹'), '');
+      expect(formatPriceShort(0, '₹'), '');
+
+      expect(pricePerSqft(12500000, 1720), 7267);
+      expect(pricePerSqft(null, 1720), isNull);
+      expect(pricePerSqft(12500000, 0), isNull);
+      expect(formatPricePerSqft(12500000, 1720, '₹'), '₹7,267/sq ft');
+      expect(formatPricePerSqft(685000, 1720, r'$'), r'$398/sq ft');
+      expect(
+        formatPriceMeta(12500000, 1720, '₹'),
+        '₹1.25 Cr · ₹7,267/sq ft',
+      );
+      expect(formatPriceMeta(8500000, null, '₹'), '₹85 L');
+      expect(formatPriceMeta(null, 1720, '₹'), '');
     });
 
     test('specs, area, labels and dates read naturally', () {

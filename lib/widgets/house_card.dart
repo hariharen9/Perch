@@ -317,16 +317,43 @@ class _HouseCardState extends State<HouseCard> {
                               const SizedBox(width: 10),
                               Padding(
                                 padding: const EdgeInsets.only(top: 1),
-                                child: Text(
-                                  formatPrice(house.price, house.currency),
-                                  style: const TextStyle(
-                                    fontFamily: 'Fraunces',
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
-                                    letterSpacing: -0.2,
-                                    color: PerchColors.pine,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      formatPrice(house.price, house.currency),
+                                      style: const TextStyle(
+                                        fontFamily: 'Fraunces',
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.15,
+                                        letterSpacing: -0.2,
+                                        color: PerchColors.pine,
+                                      ),
+                                    ),
+                                    if (formatPriceMeta(
+                                      house.price,
+                                      house.areaSqft,
+                                      house.currency,
+                                    ).isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        formatPriceMeta(
+                                          house.price,
+                                          house.areaSqft,
+                                          house.currency,
+                                        ),
+                                        style: const TextStyle(
+                                          fontFamily: 'Manrope',
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
+                                          color: PerchColors.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],

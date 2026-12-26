@@ -817,6 +817,49 @@ class _HouseFormScreenState extends State<HouseFormScreen> {
                             ),
                           ],
                         ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _priceController,
+                          builder: (context, _, _) {
+                            return ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _areaController,
+                              builder: (context, _, _) {
+                                final meta = formatPriceMeta(
+                                  _parsePrice(),
+                                  _parseArea(),
+                                  _currency,
+                                );
+                                if (meta.isEmpty) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.insights_outlined,
+                                        size: 15,
+                                        color: PerchColors.pine,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          meta,
+                                          style: const TextStyle(
+                                            fontFamily: 'Manrope',
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.2,
+                                            color: PerchColors.pine,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
