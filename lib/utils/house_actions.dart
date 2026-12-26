@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/house.dart';
 import '../widgets/perch_snack_bar.dart';
+import 'formatters.dart';
 import 'links.dart';
 
 /// All external actions share the same friendly failure handling.
@@ -58,6 +59,30 @@ abstract final class HouseActions {
       context,
       phoneUri(phone),
       failure: 'No phone app could start that call.',
+    );
+  }
+
+  static Future<void> whatsapp(BuildContext context, House house) async {
+    final phone = house.contactPhone.trim();
+    if (!hasEnoughPhoneDigits(phone)) {
+      showPerchSnackBar(
+        context,
+        'Add a phone number for your contact first.',
+        icon: Icons.chat_outlined,
+      );
+      return;
+    }
+    final firstName = house.contactName.trim().split(RegExp(r'\s+')).first;
+    final greeting = firstName.isEmpty ? 'Hi' : 'Hi $firstName';
+    final shortPrice = formatPriceShort(house.price, house.currency);
+    final pricePart = shortPrice.isEmpty ? '' : ' ($shortPrice)';
+    final message =
+        '$greeting, I\'m interested in ${house.displayTitle}$pricePart. '
+        'Could we connect about this home?';
+    await _launch(
+      context,
+      whatsappUri(phone, message: message),
+      failure: 'Couldn\'t open WhatsApp for that number.',
     );
   }
 

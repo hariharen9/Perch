@@ -434,13 +434,23 @@ class _HouseCardState extends State<HouseCard> {
                               onTap: () =>
                                   HouseActions.openListing(context, house),
                             ),
-                          if (callAvailable)
+                          if (callAvailable) ...[
+                            _QuickAction(
+                              icon: Icons.chat_outlined,
+                              tooltip:
+                                  'WhatsApp ${house.contactName.trim().isEmpty ? 'contact' : house.contactName.trim()}',
+                              foregroundColor: const Color(0xFF1F7A4D),
+                              backgroundColor: const Color(0xFFE5F4EC),
+                              onTap: () =>
+                                  HouseActions.whatsapp(context, house),
+                            ),
                             _QuickAction(
                               icon: Icons.phone_outlined,
                               tooltip:
                                   'Call ${house.contactName.trim().isEmpty ? 'contact' : house.contactName.trim()}',
                               onTap: () => HouseActions.call(context, house),
                             ),
+                          ],
                         ],
                       ],
                     ),
@@ -495,11 +505,15 @@ class _QuickAction extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.foregroundColor = PerchColors.pine,
+    this.backgroundColor = PerchColors.cream,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final Color foregroundColor;
+  final Color backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -510,8 +524,8 @@ class _QuickAction extends StatelessWidget {
         tooltip: tooltip,
         icon: Icon(icon, size: 18),
         style: IconButton.styleFrom(
-          backgroundColor: PerchColors.cream,
-          foregroundColor: PerchColors.pine,
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
           fixedSize: const Size(38, 38),
           minimumSize: const Size(38, 38),
           maximumSize: const Size(38, 38),

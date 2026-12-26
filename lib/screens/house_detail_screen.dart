@@ -1142,7 +1142,20 @@ class _ContactCard extends StatelessWidget {
                       onTap: () => HouseActions.call(context, house),
                     ),
                   ),
-                if (canCall && canEmail) const SizedBox(width: 10),
+                if (canCall) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ContactAction(
+                      icon: Icons.chat_outlined,
+                      label: 'WhatsApp',
+                      primary: false,
+                      tint: const Color(0xFF1F7A4D),
+                      background: const Color(0xFFE5F4EC),
+                      onTap: () => HouseActions.whatsapp(context, house),
+                    ),
+                  ),
+                ],
+                if (canCall && canEmail) const SizedBox(width: 8),
                 if (canEmail)
                   Expanded(
                     child: _ContactAction(
@@ -1200,21 +1213,30 @@ class _ContactAction extends StatelessWidget {
     required this.label,
     required this.primary,
     required this.onTap,
+    this.tint,
+    this.background,
   });
 
   final IconData icon;
   final String label;
   final bool primary;
   final VoidCallback onTap;
+  final Color? tint;
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
+    final fg = tint ?? PerchColors.pine;
+    final bg =
+        background ?? (primary ? PerchColors.pineSoft : PerchColors.surface);
     return Material(
-      color: primary ? PerchColors.pineSoft : PerchColors.surface,
+      color: bg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: primary ? PerchColors.pineSoft : PerchColors.lineStrong,
+          color: background != null
+              ? background!
+              : (primary ? PerchColors.pineSoft : PerchColors.lineStrong),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1222,22 +1244,29 @@ class _ContactAction extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: 46,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: PerchColors.pine),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  color: PerchColors.pine,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: fg),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: fg,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

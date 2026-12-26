@@ -89,3 +89,26 @@ Uri phoneUri(String phone) {
 }
 
 Uri emailUri(String email) => Uri(scheme: 'mailto', path: email.trim());
+
+/// Normalizes a phone number for `wa.me` links. Indian 10-digit mobiles
+/// (e.g. `98450 12345`) and trunk-prefixed 11-digit numbers (`098450 12345`)
+/// automatically receive the `91` country code.
+String normalizeWhatsAppDigits(String phone) {
+  final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  if (digits.length == 10) return '91$digits';
+  if (digits.length == 11 && digits.startsWith('0')) {
+    return '91${digits.substring(1)}';
+  }
+  return digits;
+}
+
+/// Builds a `https://wa.me/...` URI with an optional pre-filled message.
+Uri whatsappUri(String phone, {String message = ''}) {
+  final digits = normalizeWhatsAppDigits(phone);
+  final trimmed = message.trim();
+  if (trimmed.isEmpty) {
+    return Uri.https('wa.me', '/$digits');
+  }
+  return Uri.https('wa.me', '/$digits', <String, String>{'text': trimmed});
+}

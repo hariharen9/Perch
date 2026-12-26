@@ -344,6 +344,18 @@ void main() {
         emailUri(' maya@example.com '),
         Uri(scheme: 'mailto', path: 'maya@example.com'),
       );
+      expect(normalizeWhatsAppDigits('98450 12345'), '919845012345');
+      expect(normalizeWhatsAppDigits('098450 12345'), '919845012345');
+      expect(normalizeWhatsAppDigits('+91 98450 12345'), '919845012345');
+      expect(normalizeWhatsAppDigits('+1 (555) 014-2298'), '15550142298');
+      expect(
+        whatsappUri('98450 12345').toString(),
+        'https://wa.me/919845012345',
+      );
+      expect(
+        whatsappUri('+91 98450 12345', message: 'Hi there').toString(),
+        'https://wa.me/919845012345?text=Hi+there',
+      );
     });
   });
 
